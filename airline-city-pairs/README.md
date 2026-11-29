@@ -5,9 +5,15 @@ both directions combined. Connecting traffic is included. Nearby airports are gr
 markets. Based on Bureau of Transportation Statistics DB1C Market survey (40% ticket sample)
 for reporting months July 2025–June 2026.
 
+**Interactive map:** each city market's biggest connections, at
+https://ryanradia.github.io/airline-city-pairs/airline-connections-map/
+
+**Data download:** [BTS DB1C Market](https://www.bts.gov/topics/airlines-and-airports/origin-and-destination-survey-data-market)
+
 **Interactive table:** `index.html`, served by GitHub Pages.
 - Desktop version is a searchable table, sortable by any column, and scrolling with a sticky header.
 - On phones (600px wide or less) each pair is a compact card, with a search box and "Sort" menu.
+- Search matches city-market names or any airport code in a market (e.g., "JFK" finds New York City).
 - "Methodology & sources" pop-up summarizes the methods. Keep in sync with `METHODS.md` when method
   changes (pop-up text is in `scripts/page_template.html`).
 

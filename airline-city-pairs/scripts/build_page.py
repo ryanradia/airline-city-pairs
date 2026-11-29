@@ -46,7 +46,17 @@ def airport_groups(info, results_dir=ROOT / "results"):
               for name, d in cw.groupby("display_name") if len(d) > 1}
     rank = {g: i for i, g in enumerate(REF_GROUPS)}
     return "; ".join(f"{n}: {', '.join(groups[n])}" for n in sorted(groups, key=lambda n: rank.get(n, 99)))
-COLUMNS = ["#", "City market 1", "City market 2", "12-month journeys, both ways",
+def market_codes(info, results_dir=ROOT / "results"):
+    """{display name: [airport codes]} for top-100 markets, so the page search finds a market by any of its airports."""
+    traffic = pd.read_csv(Path(results_dir) / f"airport_traffic_{info['tag']}.csv")
+    top = pd.read_csv(Path(results_dir) / f"top100_analytical_{info['tag']}.csv")
+    cw = traffic[traffic.analysis_key.isin(set(top.k1) | set(top.k2))]
+    return {n: sorted(d.Code) for n, d in cw.groupby("display_name")}
+
+
+MAP_URL = "https://ryanradia.github.io/airline-city-pairs/airline-connections-map/"
+BTS_URL = "https://www.bts.gov/topics/airlines-and-airports/origin-and-destination-survey-data-market"
+COLUMNS = ["Rank","City market 1", "City market 2", "12-month journeys, both ways",
            "Avg. daily journeys, each way", "% with stops"]
 
 
@@ -98,6 +108,9 @@ def build(results_dir=ROOT / "results", out_path=ROOT / "index.html"):
         "__CSV__": f"results/top100_display_{info['tag']}.csv",
         "__COLUMNS__": json.dumps(COLUMNS, ensure_ascii=False),
         "__DATA__": json.dumps(rows, ensure_ascii=False),
+        "__CODES__": json.dumps(market_codes(info, results_dir), ensure_ascii=False),
+        "__MAP_URL__": MAP_URL,
+        "__BTS_URL__": BTS_URL,
     }.items():
         page = page.replace(k, v)
     Path(out_path).write_text(page, encoding="utf-8")

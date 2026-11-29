@@ -33,7 +33,7 @@ th.city { font-size: 17px; }
 td { font-size: 23px; padding: 0 10px; height: 40px; border-bottom: 1px solid #ececec; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
 tbody tr:nth-child(even) td { background: #f4f4f4; }
-.rk { width: 66px; color: #6a6a6a; text-align: right; padding-right: 14px; text-overflow: clip; }
+.rk { width: 80px; color: #6a6a6a; text-align: right; padding-right: 14px; text-overflow: clip; }
 .city { width: 270px; font-size: 21px; font-weight: 500; color: #181818; }
 .num { text-align: right; color: #181818; }
 .day { width: 150px; text-align: right; color: #181818; }

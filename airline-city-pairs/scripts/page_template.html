@@ -21,7 +21,9 @@
   .wrap { max-width: 980px; margin: 0 auto; padding: 28px 16px 40px; }
   h1 { margin: 0; color: var(--ink-strong); font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
   .period { margin: 4px 0 0; color: var(--accent); font-size: 17px; font-weight: 500; }
-  .sub { margin: 8px 0 18px; color: var(--muted); font-size: 15px; max-width: 72ch; }
+  .sub { margin: 8px 0 10px; color: var(--muted); font-size: 15px; max-width: 72ch; }
+  .maplink { margin: 0 0 18px; font-size: 15px; font-weight: 500; }
+  .code { font-size: 0.85em; font-weight: 400; color: var(--muted); margin-left: 4px; }
   .warn { background: #fff4d6; border: 1px solid #e8cf86; padding: 8px 12px; border-radius: 3px; margin: 0 0 14px; }
   a { color: var(--link); }
 
@@ -91,7 +93,8 @@
     .wrap { padding: 16px 12px 32px; }
     h1 { font-size: 19px; }
     .period { font-size: 15px; }
-    .sub { font-size: 13.5px; margin-bottom: 12px; }
+    .sub { font-size: 13.5px; margin-bottom: 8px; }
+    .maplink { font-size: 14px; margin-bottom: 12px; }
     .search { flex-basis: 100%; max-width: none; }
     .search input { font-size: 16px; }   /* 16px stops iOS zooming in on focus */
     .sort { display: flex; }
@@ -108,11 +111,12 @@
   <h1>__TITLE__</h1>
   <p class="period">__PERIOD__</p>
   <p class="sub">__SUBTITLE__</p>
+  <p class="maplink"><a href="__MAP_URL__">Explore the interactive map of each city market’s biggest connections →</a></p>
 
   <div class="toolbar">
     <label class="search">
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.6 10.6 15 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <input id="q" type="search" placeholder="Search city markets" aria-label="Search city markets" autocomplete="off">
+      <input id="q" type="search" placeholder="Search city or airport code (e.g., JFK)" aria-label="Search city markets or airport codes" autocomplete="off">
     </label>
     <label class="sort">Sort
       <select id="sort" aria-label="Sort by">
@@ -137,6 +141,7 @@
   <div class="notes">__NOTES__</div>
   <div class="meta">
     <span>__SOURCE__</span>
+    <a href="__BTS_URL__">BTS DB1C Market download page</a>
     <a href="#" id="about-open">Methodology &amp; sources</a>
     <a href="__CSV__" download>Get the data (CSV)</a>
   </div>
@@ -179,6 +184,7 @@
 <script>
 const DATA = __DATA__; // [rank, city market 1, city market 2, 12-month journeys, avg daily each way, % with stops]
 const LABELS = __COLUMNS__;
+const CODES = __CODES__; // city market -> airport codes, so searching "JFK" finds New York City
 const COLS = [
   { cls: "num rank", num: true }, { cls: "city" }, { cls: "city" },
   { cls: "num big", num: true }, { cls: "num", num: true }, { cls: "num", num: true },
@@ -189,9 +195,12 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 const phone = matchMedia("(max-width: 600px)");
 let sortCol = 0, asc = true, query = "";
 
+const codeHit = name => query.length === 3 && (CODES[name] || []).includes(query.toUpperCase());
+const matches = name => name.toLowerCase().includes(query) || codeHit(name);
+
 function hl(text) {
   const i = query ? text.toLowerCase().indexOf(query) : -1;
-  if (i < 0) return esc(text);
+  if (i < 0) return esc(text) + (query && codeHit(text) ? `<span class="code"><mark>${esc(query.toUpperCase())}</mark></span>` : "");
   return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + query.length)) + "</mark>" + esc(text.slice(i + query.length));
 }
 
@@ -225,7 +234,7 @@ function renderHead() {
 }
 
 function render() {
-  const rows = DATA.filter(r => !query || r[1].toLowerCase().includes(query) || r[2].toLowerCase().includes(query));
+  const rows = DATA.filter(r => !query || matches(r[1]) || matches(r[2]));
   rows.sort((a, b) => {
     const x = a[sortCol], y = b[sortCol];
     const o = typeof x === "number" ? x - y : x.localeCompare(y);
