@@ -142,15 +142,16 @@
     .key { padding:6px 10px; margin-bottom:8px; }
     .lg-row { display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:start; }   /* sizes and colors side by side */
     .lg-row .sizes { gap:10px; margin-bottom:2px; }
+    .lg-conn { font-size:10.5px; gap:4px; margin:0; line-height:1.25; } .lg-row > * { min-width:0; } .lg-conn i { width:16px; border-top-width:2px; }
     .tabs button { padding:6px 10px; min-height:44px; }
     .view { right:0; bottom:var(--bar); }
     .side { top:auto; left:0; width:auto; border-left:0; border-radius:14px 14px 0 0; box-shadow:0 -2px 14px #0003; }
-    .side.open { height:var(--sheet-h, max(290px, 40vh)); max-height:calc(100% - var(--head) - 40px); }
+    .side.open { height:var(--sheet-h, max(330px, 46vh)); max-height:calc(100% - var(--head) - 40px); }
     .side.dragging { transition:none; user-select:none; }
-    .bar { padding:10px 10px; }
+    .bar { padding:8px 10px; }
     .side.has-sel .bar { padding-top:0; }
-    #q { font-size:16px; min-height:44px; }   /* 16px stops iOS zooming in on focus */
-    #qbtn { width:44px; }
+    #q { font-size:16px; min-height:36px; padding:4px 10px; }   /* 16px stops iOS zooming in on focus */
+    #qbtn { width:38px; }
     #sugg { top:auto; bottom:calc(100% + 6px); max-height:50vh; }   /* opens upward from the bottom bar */
     #sugg li { min-height:44px; }
     /* arrow at the top of the sheet: slide the results down to see the map, or back up */
@@ -160,7 +161,7 @@
     .side.open .bar { padding-top:0; }
     #handle svg { width:22px; height:22px; transition:transform .2s; }
     .side.open #handle svg { transform:rotate(180deg); }
-    #explore { display:block; min-height:44px; min-width:92px; }
+    #explore { display:block; min-height:36px; min-width:80px; padding:4px 10px; }
     .side:not(.open) .side-body { display:none; }
     .side-body { padding:0 12px 12px; display:flex; flex-direction:column; }
     .side-body > * { flex-shrink:0; }
@@ -168,6 +169,7 @@
     #legend { order:-2; }                       /* then the key, */
     #info { order:-1; margin-bottom:12px; }   /* then destinations */
     .seg button, .btn { min-height:44px; }
+    #controls { margin:0 0 8px; } #controls .seg button, #controls .btn { min-height:34px; padding:4px 8px; font-size:12.5px; }
     #list tr.row td { height:44px; }
     #list tr.extra { display:none; }
     #list.all tr.extra { display:table-row; }
@@ -526,8 +528,8 @@ if (map) map.on('load', async () => {
       <div class="lg-note desk-only">Sizes rescale for each selected city</div></div><div class="lg-grp">
       <div class="lg-title">Color: share of <span class="desk-only">${M[i].name}'s </span><span class="phone-only">its </span>journeys</div>
       <div class="scale">${BLUES.map(c => `<span style="background:${c}"></span>`).join('')}</div>
-      <div class="ticks">${SHARE_CUTS.map((c, k) => `<span style="left:${(k + 1) / BLUES.length * 100}%">${c * 100}%</span>`).join('')}</div></div></div>
-      <div class="lg-lines"><i></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div>${base}`;
+      <div class="ticks">${SHARE_CUTS.map((c, k) => `<span style="left:${(k + 1) / BLUES.length * 100}%">${c * 100}%</span>`).join('')}</div>
+      <div class="lg-lines lg-conn"><i></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div></div></div>${base}`;
   }
   map.on('zoomend', legend);
 
