@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <style>
   :root { --ink:#1f2933; --muted:#52606d; --line:#d9dee3; --teal:#0f4c5c; --teal2:#16697a; --arc:#eb6834; --sel:#26313b;
-          --side:360px; --head:64px; --bar:64px; }
+          --side:480px; --head:64px; --bar:64px; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:#dcebf5; }
   button, input { font:inherit; }
@@ -92,6 +92,11 @@
   .pd .big { font-size:13px; margin:6px 0 8px; }
   .pd .big b { font-size:17px; }
   .stack { display:flex; gap:2px; height:12px; margin:4px 0 8px; }
+  .stack span { min-width:1px; }
+  .stack span:hover { outline:2px solid var(--sel); outline-offset:1px; position:relative; z-index:1; }
+  #list .stack { height:14px; margin:0; }
+  #list th.sbar, #list td.sbar { width:34%; text-align:left; white-space:normal; }
+  .mbar { margin:0 0 10px; } .mbar .stack { height:16px; margin:3px 0 5px; }
   .stack span { display:block; height:100%; }
   .stack span:first-child { border-radius:3px 0 0 3px; } .stack span:last-child { border-radius:0 3px 3px 0; }
   table.air { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px; }
@@ -272,7 +277,7 @@
       <li>Share is the airline’s share of all journeys on the pair. Shares use all journeys, including award tickets, so pair totals match the table and connections map.</li>
       <li>“Multiple airlines” is a journey ticketed with more than one marketing carrier. “Not reported” is a record with no marketing carrier. These all have $0 fares and are concentrated in short pairs such as Los Angeles–San Diego and New York–Philadelphia. Neither one counts as top airline.</li>
       <li>Airlines with under 100,000 journeys among these pairs (e.g., Cape Air, Southern Airways Express) are grouped as “Other airlines.” In pair tables, airlines under 1% of the pair are combined into one row.</li>
-      <li>Top airline is the airline with the most journeys on the pair. American, Delta, United, and Southwest have their own colors; all other airlines are gray.</li>
+      <li>Top airline is the airline with the most journeys on the pair. The eight largest airlines (American, Delta, United, Southwest, Alaska, JetBlue, Frontier, Spirit) have their own colors, the same everywhere on the page; all other airlines are gray.</li>
     </ul>
     <h3>Fares</h3>
     <ul>
@@ -307,7 +312,9 @@
 <script>
 // ---------- constants
 const RAMP = ['#7fb6f2', '#3d8fe8', '#1f66c4', '#124a91', '#0a2f63'];   // one-hue ordinal ramp (fare, shares)
-const AIR = { AA:'#257de0', DL:'#ec4647', UA:'#00b894', WN:'#f2a600' }, AIR_OTHER = '#8a96a3';   // top airline (validated set)
+// airline colors: the 8 largest airlines, fixed everywhere (map, heatmap, bars); all others gray
+const AIR = { AA:'#257de0', DL:'#ec4647', UA:'#00b894', WN:'#f2a600', AS:'#6a4ce2', B6:'#ee7fac', F9:'#008a17', NK:'#f47230' }, AIR_OTHER = '#8a96a3';
+const AIR_ORDER = ['AA', 'DL', 'UA', 'WN', 'AS', 'B6', 'F9', 'NK'];
 const NA = '#c9cfd6';                       // fare not shown (under 100 records)
 const NO_LEAD = new Set(['--', '99', 'OT']);
 const MODES = {
@@ -611,7 +618,7 @@ if (map) map.on('load', async () => {
   }
   // color key for the current mode (sidebar and heatmap)
   function colorScale() {
-    if (S.mode === 'top') return `<div class="lg-sw">${['AA', 'DL', 'UA', 'WN'].map(c => `<span><span class="sw" style="background:${AIR[c]}"></span>${CNAME[CODES.indexOf(c)]}</span>`).join('')}
+    if (S.mode === 'top') return `<div class="lg-sw">${AIR_ORDER.map(c => `<span><span class="sw" style="background:${AIR[c]}"></span>${CNAME[CODES.indexOf(c)]}</span>`).join('')}
       <span><span class="sw" style="background:${AIR_OTHER}"></span>Other airline</span></div>`;
     const md = MODES[S.mode];
     const extra = S.mode === 'fare' ? `<span><span class="sw" style="background:${NA}"></span>Under ${MIN_REC} fare records</span>`
@@ -638,21 +645,19 @@ if (map) map.on('load', async () => {
       $('back').addEventListener('click', () => openPair(null));
       $('switch').addEventListener('click', () => select(S.pair, { pin:true, fly:true }));
     } else {
-      const share = S.mode === 'share';
-      const lastHead = share ? `${CNAME[S.air]}<br>share` : 'Top airline';
-      const last = j => { const p = PF[i * N + j]; if (!p) return '–';
-        if (share) { const v = measure(i, j); return v ? `<i class="dot" style="background:${colorOf(v)}"></i>${pct0(v)}` : '<i class="dot none"></i>–'; }
-        return p.lead ? `<i class="dot" style="background:${airColor(p.lead.k)}"></i>${CODES[p.lead.k]} ${pct0(p.lead.share)}` : '–'; };
+      const top = j => { const p = PF[i * N + j]; return p && p.lead ? `<span title="${CNAME[p.lead.k]} ${pct0(p.lead.share)}">${CODES[p.lead.k]}</span>` : '–'; };
       const fareCell = j => { const p = PF[i * N + j]; return !p ? '–' : p.fare == null ? `<span class="muted" title="Under ${MIN_REC} fare records">–</span>` : usd(p.fare); };
+      const mrows = MC[i].reduce((a, v, k) => (v > 0 && a.push({ k, share:v / MT[i] }), a), []).sort((x, y) => y.share - x.share);
       $('info').innerHTML = `${head}
-        <div class="meta">#${m.rank} of 100 · ${fmt(m.total)} journeys with all markets<br>
-          With the other 99: average fare ${usd(F.markets[i][0])} · top airline ${ML[i] >= 0 ? `${shortName(ML[i])} ${pct0(MC[i][ML[i]] / MT[i])}` : '–'}<br>
-          Airports: ${m.airports.join(', ')}</div>
-        <div id="list" class="${S.all ? 'all' : ''}"><table><thead><tr><th>#</th><th>Destination</th><th>Journeys</th><th title="One-way, excl. tax">Avg fare</th><th>${lastHead}</th></tr></thead><tbody>
-        ${ps.map((j, r) => { const t = J[i * N + j]; return `<tr class="row${r === S.n ? ' cut' : ''}${r >= MOBILE_ROWS ? ' extra' : ''}" data-j="${j}"><td>${r + 1}</td><td>${M[j].name}</td><td>${t ? fmt(t) : '–'}</td>
-          <td>${fareCell(j)}</td><td>${last(j)}</td></tr>`; }).join('')}
+        <div class="meta">#${m.rank} of 100 · ${fmt(m.total)} journeys with all markets · Airports: ${m.airports.join(', ')}<br>
+          With the other 99: average fare ${usd(F.markets[i][0])} · top airline ${ML[i] >= 0 ? `${shortName(ML[i])} ${pct0(MC[i][ML[i]] / MT[i])}` : '–'}</div>
+        <div class="mbar"><div class="lg-title">Airline share, all journeys with the other 99</div>${shareBar(mrows, i, -1)}
+          <div class="lg-sw">${mrows.filter(r => r.share >= 0.03 && !NO_LEAD.has(CODES[r.k])).map(r => `<span><i class="dot" style="background:${airColor(r.k)}"></i>${shortName(r.k)} ${pct0(r.share)}</span>`).join('')}</div></div>
+        <div id="list" class="${S.all ? 'all' : ''}"><table><thead><tr><th>#</th><th>Destination</th><th>Journeys</th><th title="One-way, excl. tax">Avg fare</th><th title="Top airline">Top</th><th class="sbar">Airline share</th></tr></thead><tbody>
+        ${ps.map((j, r) => { const t = J[i * N + j], p = PF[i * N + j]; return `<tr class="row${r === S.n ? ' cut' : ''}${r >= MOBILE_ROWS ? ' extra' : ''}" data-j="${j}"><td>${r + 1}</td><td>${M[j].name}</td><td>${t ? fmt(t) : '–'}</td>
+          <td>${fareCell(j)}</td><td>${top(j)}</td><td class="sbar">${p ? shareBar(p.rows, i, j) : ''}</td></tr>`; }).join('')}
         </tbody></table></div>
-        <div class="lg-note" style="margin-top:6px">${phone() ? 'Tap' : 'Click'} a destination to see every airline on the pair.</div>
+        <div class="lg-note" style="margin-top:6px">${phone() ? 'Tap a destination to see every airline and fare on the pair.' : 'Hover a bar segment for that airline’s fare. Click a destination to see every airline on the pair.'}</div>
         <button class="btn" id="more" aria-expanded="${S.all}">${S.all ? 'Show top 10 only' : 'Show all 99 destinations'}</button>`;
       $('list').querySelectorAll('tr.row').forEach(tr => {
         const j = +tr.dataset.j;
@@ -671,7 +676,6 @@ if (map) map.on('load', async () => {
     const big = p.rows.filter(r => r.share >= 0.01), small = p.rows.filter(r => r.share < 0.01);
     const fare = p.fare == null ? `<span class="muted">Average fare not shown (${fmt(p.recs)} fare records, under ${MIN_REC})</span>`
       : `Average fare <b>${usd(p.fare)}</b> one-way, plus ${usd(p.tax)} tax`;
-    const seg = (r, n) => `<span style="flex:${r.share};background:${AIR[CODES[r.k]] || (n % 2 ? '#b9c0c7' : AIR_OTHER)}" title="${shortName(r.k)} ${pct0(r.share)}"></span>`;
     const row = r => `<tr><td><i class="dot" style="background:${AIR[CODES[r.k]] || AIR_OTHER}"></i>${CNAME[r.k]}</td>
       <td>${pct0(r.share)}</td><td>${fmt(r.pax)}</td><td>${pct(r.conn)}</td>
       <td>${r.fare == null ? `<span class="na" title="Under ${MIN_REC} fare records">–</span>` : usd(r.fare)}</td><td>${r.tax == null ? '<span class="na">–</span>' : usd(r.tax)}</td></tr>`;
@@ -680,10 +684,43 @@ if (map) map.on('load', async () => {
     return `<div class="pd"><h3>${M[a].name} ↔ ${M[b].name}</h3>
       <div class="meta">${fmt(t)} journeys · ${pct(C[a * N + b])} with stops · #${rankIn[a][b]} of ${M[a].name}'s 99 connections</div>
       <div class="big">${fare}</div>
-      <div class="stack" aria-hidden="true">${p.rows.map(seg).join('')}</div>
+      ${shareBar(p.rows, a, b)}
       <table class="air"><thead><tr><th>Airline</th><th>Share</th><th>Journeys</th><th>With stops</th><th>Avg fare</th><th>Tax</th></tr></thead>
       <tbody>${big.map(row).join('')}${rest}</tbody></table>
       <div class="note">Fares one-way, excl. tax. – means under ${MIN_REC} fare records.</div></div>`;
+  }
+  // 100% stacked bar of airline shares, largest first; airlines under 1% merged into one light gray end piece.
+  // a, b = the pair (b = -1: market a with the other 99). Segments carry data-k for the hover tooltip.
+  function shareBar(rows, a, b) {
+    const big = rows.filter(r => r.share >= 0.01), rest = rows.filter(r => r.share < 0.01).reduce((s, r) => s + r.share, 0);
+    let g = 0;
+    const segs = big.map(r => { const c = AIR[CODES[r.k]] || (g++ % 2 ? '#a7b0ba' : AIR_OTHER);
+      return `<span data-k="${r.k}" style="flex:${r.share};background:${c}"></span>`; });
+    if (rest > 0) segs.push(`<span data-k="rest" style="flex:${rest};background:#d5dae0"></span>`);
+    return `<div class="stack" data-a="${a}" data-b="${b}" role="img" aria-label="${big.map(r => `${shortName(r.k)} ${pct0(r.share)}`).join(', ')}">${segs.join('')}</div>`;
+  }
+  function segTip(a, b, k) {
+    const where = b < 0 ? `${M[a].name} with the other 99` : `${M[a].name} ↔ ${M[b].name}`;
+    const rows = b < 0 ? MC[a].reduce((s, v, n) => (v > 0 && s.push({ k:n, pax:v, share:v / MT[a] }), s), [])
+      : PF[a * N + b].rows;
+    if (k === 'rest') { const sm = rows.filter(r => r.share < 0.01);
+      return `<b>${sm.length} more airline${sm.length > 1 ? 's' : ''} under 1%</b><br>${where}<br>${sm.map(r => shortName(r.k)).join(', ')}<br>${fmt(sm.reduce((s, r) => s + r.pax, 0))} journeys`; }
+    const r = rows.find(x => x.k === +k);
+    let fare, tax;
+    if (b < 0) { const f = F.markets[a][3].find(x => x[0] === +k); if (f) [, fare, tax] = f; }
+    else { fare = r.fare; tax = r.tax; }
+    return `<b><i class="dot" style="background:${airColor(+k)}"></i>${CNAME[+k]}</b><br>${where}<br>${pct0(r.share)} of journeys · ${fmt(r.pax)}<br>
+      ${fare == null ? `<span class="muted">Fare not shown (under ${MIN_REC} fare records)</span>` : `Avg fare <b>${usd(fare)}</b> one-way + ${usd(tax)} tax`}`;
+  }
+  for (const box of [$('info'), $('pair')]) {
+    box.addEventListener('mousemove', e => {
+      if (phone()) return;
+      const s = e.target.closest('.stack span[data-k]');
+      if (!s) { hideTip(); return; }
+      const st = s.parentElement;
+      showTip(e.clientX, e.clientY, segTip(+st.dataset.a, +st.dataset.b, s.dataset.k));
+    });
+    box.addEventListener('mouseleave', () => hideTip());
   }
   function openPair(j) {
     S.pair = j; S.all = S.all && j === null;

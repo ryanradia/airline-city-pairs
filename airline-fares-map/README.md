@@ -5,8 +5,9 @@ average one-way fare on each pair, July 2025–June 2026. Based on Bureau of Tra
 survey (40% ticket sample × 2.5). Same markets, journeys, and map areas as the top 100 city-pairs table and
 connections map at https://ryanradia.github.io/airline-city-pairs/.
 
-Static site: upload folder contents to GitHub Pages as-is. Every library and map file is bundled, so page loads
-nothing from other servers.
+Live at https://ryanradia.github.io/airline-city-pairs/airline-fares-map/ (folder in the airline-city-pairs repo).
+Static site: upload folder contents as-is. Every library and map file is bundled, so page loads nothing from other
+servers.
 
 ## What the page does
 - **Color by:** average fare, top airline, top airline's share, or any one airline's share (e.g., Southwest share).
@@ -14,6 +15,11 @@ nothing from other servers.
 - **Map tab:** circle at each market, sized by total journeys. With nothing selected, colors are for each market's
   journeys with the other 99, and lines show the 25 busiest pairs. Resting the pointer on a market (or tapping it on a
   phone) shows its top 10, top 25, or all 99 connections, colored the same way.
+- **Destination list:** for the selected market, journeys, average fare, top airline, and a 100% stacked bar of airline
+  shares for each destination, plus one bar for all its journeys with the other 99. Hover a bar segment for that
+  airline's share, journeys, and average fare.
+- **Airline colors:** American, Delta, United, Southwest, Alaska, JetBlue, Frontier, Spirit; all others gray. Same
+  colors on map, heatmap, and bars.
 - **Airline table:** click a destination (in the list or on the map) to see every airline on the pair, with share,
   journeys, % with stops, average fare, and tax.
 - **Heatmap tab:** full 100 × 100 grid, ordered by region or rank. Click a cell for the pair's airline table; "Show on

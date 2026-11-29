@@ -75,7 +75,13 @@ for i, j, t, c in D['pairs']:
 # market level (circles when nothing is selected): average fare over all its pairs with the other 99
 both = pd.concat([p.rename(columns={'i': 'm'}), p.rename(columns={'j': 'm'})])
 mk = both.groupby('m')[['fx', 'tx', 'fp', 'recs']].sum()
-out_markets = [[num(mk.fx[n] / mk.fp[n]), num(mk.tx[n] / mk.fp[n]), int(mk.recs[n])] for n in range(len(M))]
+# and each airline's average fare across a market's pairs with the other 99 (for the market's share bar)
+gb = pd.concat([g.rename(columns={'i': 'm'}), g.rename(columns={'j': 'm'})]).groupby(['m', 'mkt_carrier'])[
+    ['fare_x_est_pax', 'tax_x_est_pax', 'fare_pax', 'sample_records']].sum().reset_index()
+gb = gb[gb.sample_records >= MIN_RECORDS]
+mcf = {n: [[cid[r.mkt_carrier], num(r.fare_x_est_pax / r.fare_pax), num(r.tax_x_est_pax / r.fare_pax)]
+           for r in grp.itertuples()] for n, grp in gb.groupby('m')}
+out_markets = [[num(mk.fx[n] / mk.fp[n]), num(mk.tx[n] / mk.fp[n]), int(mk.recs[n]), mcf.get(n, [])] for n in range(len(M))]
 fares = {'period': TAG, 'min_records': MIN_RECORDS, 'carriers': [[c, cname[c]] for c in order],
          'markets': out_markets, 'pairs': out_pairs}
 (ROOT / 'fares.json').write_text(json.dumps(fares, separators=(',', ':')), encoding='utf-8')
