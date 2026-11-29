@@ -311,6 +311,13 @@ function curve(a, b, steps = 32, bend = 0.2) {
 }
 
 // ---------- map (own basemap: water, Natural Earth countries, U.S. Atlas states; no tile server)
+// pointer over a city: white hand with a dark outline, the same in every browser and OS (falls back to the standard hand)
+const HAND = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <g stroke-linejoin="round" stroke-linecap="round">
+  <path id="h" fill="#ffffff" stroke="#ffffff" stroke-width="3.6" d="M8.5 4.25a2.25 2.25 0 0 1 4.5 0V13v-1a2.25 2.25 0 0 1 4.5 0v1.5v-.5a2.25 2.25 0 0 1 4.5 0v1.5a2 2 0 0 1 4 0V21c0 4.5-2.8 8-7.5 8h-3c-2.7 0-4-1.2-5.3-3l-6.6-6.4a1.8 1.8 0 0 1 2.7-2.4l2.5 2.3z"/>
+  <path fill="#ffffff" stroke="#1f2933" stroke-width="1.6" d="M8.5 4.25a2.25 2.25 0 0 1 4.5 0V13v-1a2.25 2.25 0 0 1 4.5 0v1.5v-.5a2.25 2.25 0 0 1 4.5 0v1.5a2 2 0 0 1 4 0V21c0 4.5-2.8 8-7.5 8h-3c-2.7 0-4-1.2-5.3-3l-6.6-6.4a1.8 1.8 0 0 1 2.7-2.4l2.5 2.3z"/>
+  <path fill="none" stroke="#1f2933" stroke-width="1.4" d="M13 13v3.5M17.5 13.5v3M22 14.5v2.5"/></g></svg>`)}") 11 2, pointer`;
+
 // phones: keep the map on North America, Hawaii, and the Caribbean so it can't be zoomed or dragged off into empty space
 const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -5], [-40, 82]];
 const hasWebGL = (() => { try { const c = document.createElement('canvas');
@@ -583,7 +590,7 @@ if (map) map.on('load', async () => {
       if (hovered !== null) map.setFeatureState({ source:'mkts', id:hovered }, { hover:false });
       if (j !== null) map.setFeatureState({ source:'mkts', id:j }, { hover:true });
       hovered = j;
-      map.getCanvas().style.cursor = j === null ? '' : 'pointer';
+      map.getCanvas().style.cursor = j === null ? '' : HAND;
       if (!S.pinned) {
         if (j === null) { if (S.sel !== null) later(() => select(null), LEAVE_DELAY); else clearTimeout(timer); }
         else if (j !== S.sel) later(() => select(j), S.sel === null ? 60 : HOVER_DELAY);
