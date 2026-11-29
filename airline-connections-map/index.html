@@ -139,7 +139,8 @@
     .tabs button { padding:6px 10px; min-height:44px; }
     .view { right:0; bottom:var(--bar); }
     .side { top:auto; left:0; width:auto; border-left:0; border-radius:14px 14px 0 0; box-shadow:0 -2px 14px #0003; }
-    .side.open { max-height:62vh; }
+    .side.open { height:var(--sheet-h, 48vh); max-height:calc(100% - var(--head) - 40px); }
+    .side.dragging { transition:none; user-select:none; }
     .bar { padding:10px 10px; }
     .side.has-sel .bar { padding-top:0; }
     #q { font-size:16px; min-height:44px; }   /* 16px stops iOS zooming in on focus */
@@ -147,8 +148,10 @@
     #sugg { top:auto; bottom:calc(100% + 6px); max-height:50vh; }   /* opens upward from the bottom bar */
     #sugg li { min-height:44px; }
     /* arrow at the top of the sheet: slide the results down to see the map, or back up */
-    .side.has-sel #handle { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0;
-                            background:none; color:var(--muted); font-size:12.5px; cursor:pointer; padding:0; }
+    .side.open #handle, .side.has-sel #handle { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0;
+                            background:none; color:var(--muted); font-size:12.5px; cursor:grab; padding:0; touch-action:none; position:relative; }
+    #handle::before { content:""; position:absolute; top:5px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:#c5ccd3; }
+    .side.open .bar { padding-top:0; }
     #handle svg { width:22px; height:22px; transition:transform .2s; }
     .side.open #handle svg { transform:rotate(180deg); }
     #explore { display:block; min-height:44px; min-width:92px; }
@@ -333,7 +336,7 @@ document.documentElement.style.setProperty('--grab', GRAB);
 document.documentElement.style.setProperty('--grabbing', GRABBING);
 
 // phones: keep the map on North America, Hawaii, and the Caribbean so it can't be zoomed or dragged off into empty space
-const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -5], [-40, 82]];
+const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -45], [-40, 82]];
 const hasWebGL = (() => { try { const c = document.createElement('canvas');
   return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
 let map = null;
@@ -363,8 +366,11 @@ if (map) {
   $('legend').style.display = 'none';
 }
 
-function sheetHeight() { return phone() ? $('side').getBoundingClientRect().height - $('side').querySelector('.bar').offsetHeight : 0; }
-function mapPadding() { return { top:40, left:40, right:40, bottom:40 + sheetHeight() }; }
+function sheetOverlap() {   // how much of the map the phone results sheet covers
+  if (!phone() || !map) return 0;
+  return Math.max(0, map.getCanvas().getBoundingClientRect().bottom - $('side').getBoundingClientRect().top);
+}
+function mapPadding() { const p = phone() ? 18 : 40; return { top:p, left:p, right:p, bottom:p + sheetOverlap() }; }
 function homePadding() { return phone() ? { top:12, bottom:12, left:8, right:8 } : { top:24, bottom:24, left:24, right:24 }; }
 
 const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(`Could not load ${u} (HTTP ${r.status}).`); return r.json(); });
@@ -718,7 +724,36 @@ if (map) map.on('load', async () => {
     $('handle-text').textContent = open || S.sel === null ? '' : `Show ${M[S.sel].name}`;
   }
   $('explore').addEventListener('click', () => openSheet(!$('side').classList.contains('open')));
-  $('handle').addEventListener('click', () => {
+  // drag the handle to any height; pull it nearly shut to close. A tap (no drag) toggles, as before.
+  const side = $('side'), handle = $('handle');
+  let drag = null, dragged = false;
+  handle.addEventListener('pointerdown', e => {
+    if (!phone()) return;
+    drag = { y:e.clientY, h:side.getBoundingClientRect().height, closedH:side.classList.contains('open') ? null : side.getBoundingClientRect().height, moved:false };
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 6) return;
+    drag.moved = true; side.classList.add('dragging');
+    if (!side.classList.contains('open')) openSheet(true);
+    document.documentElement.style.setProperty('--sheet-h', Math.max(110, drag.h - dy) + 'px');
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag; drag = null; side.classList.remove('dragging');
+    if (!d.moved) return;
+    dragged = true;   // swallow the click that follows a drag
+    if (side.getBoundingClientRect().height < 170) {   // pulled nearly shut: close, and reopen next time at the default height
+      openSheet(false);
+      document.documentElement.style.removeProperty('--sheet-h');
+    }
+  };
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+  handle.addEventListener('click', () => {
+    if (dragged) { dragged = false; return; }
     const open = !$('side').classList.contains('open');
     openSheet(open);
     // re-center on the selection: use the freed-up space when sliding down; refit only if needed when sliding up
