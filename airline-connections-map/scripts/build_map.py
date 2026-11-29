@@ -108,10 +108,12 @@ w = at.groupby('analysis_key').apply(lambda g: pd.Series({
     'lng': np.average(g.geometry.x, weights=g.est_pax), 'lat': np.average(g.geometry.y, weights=g.est_pax)}),
     include_groups=False)
 
+half_up = lambda x: int(np.floor(x + 0.5))   # same rounding as the table (half up)
+
 # ---- the 100 x 100 matrix
 m = pairs[pairs.market1_key.isin(keys) & pairs.market2_key.isin(keys)]
 idx = {k: i for i, k in enumerate(keys)}
-matrix = [[i1, i2, int(round(t)), round(c / t, 4)] for i1, i2, t, c in
+matrix = [[i1, i2, half_up(t), round(c / t, 4)] for i1, i2, t, c in
           zip(m.market1_key.map(idx), m.market2_key.map(idx), m.total_traffic, m.connecting_traffic)]
 print(f'{N_TOP * (N_TOP - 1) // 2 - len(matrix)} of {N_TOP * (N_TOP - 1) // 2} pairs have no sampled journeys (shown as 0)')
 
@@ -145,13 +147,13 @@ for i, k in enumerate(keys):
     a = at[at.analysis_key == k].sort_values('est_pax', ascending=False)
     st = state[a.Code.iloc[0]]
     markets.append({
-        'k': k, 'name': names[k], 'rank': i + 1, 'total': int(round(top[k])), 'st': st, 'region': region_of[st],
+        'k': k, 'name': names[k], 'rank': i + 1, 'total': half_up(top[k]), 'st': st, 'region': region_of[st],
         'airports': a.Code.tolist(), 'areas': areas[k],
         'lng': round(w.loc[k, 'lng'], 4), 'lat': round(w.loc[k, 'lat'], 4),
         'g': [[ring(p.exterior.coords)] + [ring(r.coords) for r in p.interiors] for p in polygons(shapes.geometry[k])],
     })
 OUT.mkdir(exist_ok=True)
-data = {'period': TAG, 'regions': list(REGIONS), 'all_total': int(round(pairs.total_traffic.sum())), 'markets': markets, 'pairs': matrix}
+data = {'period': TAG, 'regions': list(REGIONS), 'all_total': half_up(pairs.total_traffic.sum()), 'markets': markets, 'pairs': matrix}
 (OUT / 'markets.json').write_text(json.dumps(data, separators=(',', ':')), encoding='utf-8')
 print(f'markets.json {(OUT / "markets.json").stat().st_size / 1e6:.2f} MB; {len(markets)} markets, {len(matrix)} pairs; '
       f'top-100 pairs carry {m.total_traffic.sum() / pairs.total_traffic.sum():.1%} of all journeys')

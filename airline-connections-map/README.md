@@ -1,4 +1,4 @@
-# Where America flies
+# Domestic air journeys between the 100 busiest U.S. city markets · July 2025–June 2026
 
 Interactive map and heatmap of domestic air journeys between the 100 busiest U.S. city markets,
 July 2025–June 2026. Built from the results of the airline-city-pairs project (BTS DB1C Market,
@@ -26,6 +26,9 @@ Every library and map file is bundled, so the page loads nothing from other serv
 | `geo/` | U.S. Atlas 3.0.1 `states-10m.json` and World Atlas 2.0.2 `countries-50m.json`, with licenses |
 | `vendor/` | MapLibre GL JS 4.7.1 and topojson-client 3.1.0, with licenses |
 | `fonts/NotoSansBold/` | Label glyphs (Noto Sans, SIL Open Font License) |
+| `data/top100_city_markets_*.xlsx` | Download: tabs Matrix (100 × 100 journeys), Pairs, Markets, Airports, Methodology (generated) |
+| `data/top100_city_markets_matrix_*.csv` | Download: the Matrix tab alone (generated) |
+| `scripts/build_download.py` | Rebuilds the two downloads from `markets.json`; its Methodology tab copies the page's dialog text |
 | `scripts/build_map.py` | Rebuilds `markets.json` from `airline-city-pairs/results` (read only) and Census boundaries |
 | `scripts/map_market_names.csv` | Display names for the 100 markets |
 | `scripts/airport_coords.csv` | Airport locations (NTAD Aviation Facilities; FAA reference points for PBI and AZA) |
@@ -34,6 +37,7 @@ Every library and map file is bundled, so the page loads nothing from other serv
 ```
 pip install pandas geopandas
 python scripts/build_map.py ../airline-city-pairs/results
+python scripts/build_download.py ../airline-city-pairs/results   # rerun after editing the Methodology dialog
 python -m http.server 8000      # then open http://localhost:8000/
 ```
 Census CBSA and county files download to `.cache/` on the first run (not committed). Opening

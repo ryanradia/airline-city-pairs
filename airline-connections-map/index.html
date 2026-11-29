@@ -15,7 +15,8 @@
   /* header */
   .top { position:fixed; top:0; left:0; right:0; min-height:64px; z-index:5; display:flex; align-items:center; gap:18px;
          padding:0 18px; background:var(--teal); color:#fff; }
-  .top h1 { font-size:19px; margin:0; padding:10px 0; letter-spacing:.2px; line-height:1.25; }
+  .top h1 { font-size:19px; margin:0; padding:9px 0 1px; letter-spacing:.2px; line-height:1.25; }
+  .top .subtitle { font-size:12.5px; color:#cfe3e8; margin:0 0 9px; }
   .tabs { margin-left:auto; display:flex; gap:4px; background:#0b3a46; padding:3px; border-radius:8px; }
   .tabs button { border:0; background:none; color:#cfe3e8; padding:7px 16px; border-radius:6px; cursor:pointer; font-weight:600; min-height:36px; }
   .tabs button[aria-selected="true"] { background:#fff; color:var(--teal); }
@@ -53,6 +54,7 @@
   .key { border:1px solid #e4e7eb; border-radius:8px; padding:8px 10px; margin-bottom:10px; }
   .lg-title { font-size:12px; font-weight:600; margin:2px 0; }
   .lg-title .muted { font-weight:400; }
+  .lg-note { font-size:11px; color:var(--muted); margin:-3px 0 6px; }
   .sizes { display:flex; align-items:flex-end; gap:14px; margin:2px 0 6px; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .sizes div { display:flex; flex-direction:column; align-items:center; gap:2px; }
   .sizes span { display:block; border-radius:50%; background:#2a78d6b3; border:1px solid #fff; box-shadow:0 0 0 1px #2a78d6; }
@@ -83,7 +85,7 @@
   .bar-in { height:8px; background:var(--arc); border-radius:0 2px 2px 0; }
   #more { display:none; width:100%; margin-top:8px; }
   .empty { color:var(--muted); }
-  .foot { display:flex; gap:12px; align-items:center; color:var(--muted); font-size:12px; margin-top:12px; }
+  .foot { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; color:var(--muted); font-size:12px; margin-top:12px; }
   .foot a, #about a { color:#1d5fa8; }
   #status { color:var(--muted); font-size:12px; margin-top:6px; }
   /* map tooltip */
@@ -121,10 +123,17 @@
   #about p, #about ul { margin:4px 0 8px; }
   #about ul { padding-left:20px; }
   .maplibregl-ctrl-attrib { font-size:11px; }
+  .nogl { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; max-width:520px; margin:0 auto;
+          padding:24px; font-size:15px; line-height:1.55; }
+  .nogl h2 { font-size:20px; margin:0 0 8px; color:var(--teal); }
+  .nogl p { margin:0 0 10px; }
+  .nogl a { color:#1d5fa8; }
   /* phones: slim bottom bar, collapsible results sheet */
   @media (max-width:700px) {
     .top { gap:8px; padding:0 10px; }
-    .top { min-height:58px; } .top h1 { font-size:13.5px; padding:7px 0; }
+    .top { min-height:58px; } .top h1 { font-size:13.5px; padding:6px 0 1px; }
+    .top .subtitle { font-size:11px; margin:0 0 6px; }
+    .desk-only { display:none; }
     .tabs button { padding:6px 10px; min-height:44px; }
     .view { right:0; bottom:var(--bar); }
     .side { top:auto; left:0; width:auto; border-left:0; border-radius:14px 14px 0 0; box-shadow:0 -2px 14px #0003; }
@@ -163,6 +172,7 @@
 <header class="top">
   <div>
     <h1 id="title">Domestic air journeys between the 100 busiest U.S. city markets · July 2025–June 2026</h1>
+    <div class="subtitle">Based on origin &amp; destination of each domestic ticket</div>
   </div>
   <div class="tabs" role="tablist" aria-label="View">
     <button role="tab" id="tab-map" aria-selected="true" aria-controls="map">Map</button>
@@ -214,7 +224,7 @@
     </div>
     <div class="key" id="legend"></div>
     <div id="info"></div>
-    <div class="foot"><a href="#" id="about-open">Methodology &amp; sources</a></div>
+    <div class="foot"><a href="#" id="about-open">Methodology &amp; sources</a> <span><a href="data/top100_city_markets_2025-07_to_2026-06.xlsx" download>Download data (Excel)</a> · <a href="data/top100_city_markets_matrix_2025-07_to_2026-06.csv" download>CSV</a></span></div>
     <div id="status">Loading data…</div>
   </div>
 </aside>
@@ -301,18 +311,36 @@ function curve(a, b, steps = 32, bend = 0.2) {
 }
 
 // ---------- map (own basemap: water, Natural Earth countries, U.S. Atlas states; no tile server)
-const map = new maplibregl.Map({
+// phones: keep the map on North America, Hawaii, and the Caribbean so it can't be zoomed or dragged off into empty space
+const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -5], [-40, 82]];
+const hasWebGL = (() => { try { const c = document.createElement('canvas');
+  return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
+let map = null;
+if (hasWebGL) try { map = new maplibregl.Map({
   container:'map',
   style:{ version:8, glyphs:new URL('fonts/{fontstack}/{range}.pbf', location.href).href.replace(/%7B/g, '{').replace(/%7D/g, '}'),
           sources:{}, layers:[{ id:'water', type:'background', paint:{ 'background-color':WATER } }] },
   bounds:HOME, fitBoundsOptions:{ padding:homePadding() },
-  maxBounds:[[-250, -60], [10, 82]],
+  maxBounds:phone() ? PHONE_BOUNDS : WIDE_BOUNDS,
   minZoom:1.5, maxZoom:10,
   dragRotate:false, pitchWithRotate:false,
   attributionControl:{ compact:true, customAttribution:'BTS DB1C · Census · U.S. Atlas · Natural Earth · <a href="https://maplibre.org">MapLibre</a>' },
-});
-map.touchZoomRotate.disableRotation();
-map.addControl(new maplibregl.NavigationControl({ showCompass:false }), 'top-right');
+}); } catch (e) { map = null; }
+if (map) {
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass:false }), 'top-right');
+  let wasPhone = phone();
+  window.addEventListener('resize', () => { if (phone() !== wasPhone) { wasPhone = phone(); map.setMaxBounds(wasPhone ? PHONE_BOUNDS : WIDE_BOUNDS); } });
+} else {
+  document.querySelector('.view').innerHTML = `<div class="nogl" role="alert"><h2>This map needs WebGL</h2>
+    <p>WebGL is turned off or unavailable in this browser, so the map and heatmap can't be drawn.</p>
+    <p>To see them, turn on hardware acceleration (or WebGL) in your browser's settings, or open the page in another current browser such as Chrome, Edge, Firefox, or Safari.</p>
+    <p>You can still ${document.querySelector('.foot span').innerHTML.replace('Download data', 'download the data')}.</p></div>`;
+  $('status').textContent = 'The map needs WebGL, which is off or unavailable in this browser.';
+  $('status').style.color = '#b42318';
+  $('controls').style.display = 'none';
+  $('legend').style.display = 'none';
+}
 
 function sheetHeight() { return phone() ? $('side').getBoundingClientRect().height - $('side').querySelector('.bar').offsetHeight : 0; }
 function mapPadding() { return { top:40, left:40, right:40, bottom:40 + sheetHeight() }; }
@@ -322,7 +350,7 @@ const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(`Could not 
 const data = Promise.all(['markets.json', 'geo/countries-50m.json', 'geo/states-10m.json'].map(getJSON));
 data.catch(err => { $('status').textContent = err.message + (location.protocol === 'file:' ? ' Open the page through a web server, not from disk.' : ''); $('status').style.color = '#b42318'; });
 
-map.on('load', async () => {
+if (map) map.on('load', async () => {
   const [D, world, us] = await data;
   const M = D.markets, N = M.length;
   const [p0, p1] = D.period.split('_to_').map(s => s.split('-'));
@@ -453,12 +481,14 @@ map.on('load', async () => {
       const vals = [nice(maxTotal), nice(maxTotal / 5), nice(maxTotal / 25)];
       $('legend').innerHTML = `<div class="lg-title">Circle area: total journeys <span class="muted">(with all domestic markets)</span></div>
         <div class="sizes">${vals.map(v => { const r = circle(v, maxTotal, R_MAX); return `<div><span style="width:${2 * r}px;height:${2 * r}px"></span>${short(v)}</div>`; }).join('')}</div>
+        <div class="lg-note desk-only">Sizes rescale for each selected city</div>
         <div class="lg-lines"><i class="gray"></i>The 25 busiest pairs</div>${base}`;
       return;
     }
     const max = J[i * N + P[i][0]] || 1, vals = [nice(max), nice(max / 5), nice(max / 25)];
     $('legend').innerHTML = `<div class="lg-title">Circle area: journeys with ${M[i].name}</div>
       <div class="sizes">${vals.map(v => { const r = circle(v, max, R_MAX_SEL); return `<div><span style="width:${2 * r}px;height:${2 * r}px;background:#5598e7cc;box-shadow:0 0 0 1px #5598e7"></span>${short(v)}</div>`; }).join('')}</div>
+      <div class="lg-note desk-only">Sizes rescale for each selected city</div>
       <div class="lg-title">Color: share of ${M[i].name}'s journeys</div>
       <div class="scale">${BLUES.map(c => `<span style="background:${c}"></span>`).join('')}</div>
       <div class="ticks">${SHARE_CUTS.map((c, k) => `<span style="left:${(k + 1) / BLUES.length * 100}%">${c * 100}%</span>`).join('')}</div>
@@ -740,21 +770,21 @@ map.on('load', async () => {
       g.strokeRect(0.75, edge(k) + 0.75, px - 1.5, edge(k + 1) - edge(k) - 1.5);
       g.strokeRect(edge(k) + 0.75, 0.75, edge(k + 1) - edge(k) - 1.5, px - 1.5);
     }
-    const hl = hov || cur;
-    if (hl) {
-      const [r, c] = hl;
-      g.fillStyle = '#1f293314'; g.fillRect(0, edge(r), px, edge(r + 1) - edge(r)); g.fillRect(edge(c), 0, edge(c + 1) - edge(c), px);
-      g.strokeStyle = SEL; g.lineWidth = 2; g.strokeRect(edge(c) - 1.5, edge(r) - 1.5, edge(c + 1) - edge(c) + 3, edge(r + 1) - edge(r) + 3);
-    }
+    const box = ([r, c], w, col) => { g.strokeStyle = col; g.lineWidth = w;
+      g.strokeRect(edge(c) - w / 2 - 0.5, edge(r) - w / 2 - 0.5, edge(c + 1) - edge(c) + w + 1, edge(r + 1) - edge(r) + w + 1); };
+    const cross = ([r, c], a) => { g.fillStyle = `rgba(31,41,51,${a})`; g.fillRect(0, edge(r), px, edge(r + 1) - edge(r)); g.fillRect(edge(c), 0, edge(c + 1) - edge(c), px); };
+    if (cur) cross(cur, hov ? 0.05 : 0.09);
+    if (hov && !(cur && hov[0] === cur[0] && hov[1] === cur[1])) { cross(hov, 0.06); box(hov, 1.5, '#52606d'); }
+    if (cur) { box(cur, 3, '#ffffff'); box(cur, 2, SEL); }
   }
   function pairCard() {
-    const hl = hov || cur;
-    if (!hl) { $('pair').innerHTML = `<span class="muted">${phone() ? 'Tap' : 'Hover over, click,'} a cell${phone() ? '' : ' or use the arrow keys'} to see a pair.</span>`; return; }
-    const [a, b] = [order[hl[0]], order[hl[1]]];
-    if (a === b) { $('pair').innerHTML = `<div class="txt"><b>${M[a].name}</b> · same market<br><span class="muted">${fmt(M[a].total)} journeys with all markets · #${M[a].rank} of 100</span></div>`; return; }
+    if (!cur) { $('pair').innerHTML = `<span class="muted">${phone() ? 'Tap a cell' : 'Click a cell (or use the arrow keys)'} to pin a pair and show it on the map.</span>`; return; }
+    const [a, b] = [order[cur[0]], order[cur[1]]];
+    const unpin = phone() ? 'Tap another cell to switch' : 'Click another cell to switch · click again or Esc to clear';
+    if (a === b) { $('pair').innerHTML = `<div class="txt"><b>${M[a].name}</b> · same market<br><span class="muted">${fmt(M[a].total)} journeys with all markets · #${M[a].rank} of 100<br>${unpin}</span></div>`; return; }
     const t = J[a * N + b];
     $('pair').innerHTML = `<div class="txt"><b>${M[a].name} ↔ ${M[b].name}</b><br>${t ? `${fmt(t)} journeys · ${pct(C[a * N + b])} with stops` : 'No sampled journeys'}<br>
-      <span class="muted">#${rankIn[a][b]} of ${M[a].name}'s 99 connections · #${rankIn[b][a]} of ${M[b].name}'s</span></div>
+      <span class="muted">#${rankIn[a][b]} of ${M[a].name}'s 99 connections · #${rankIn[b][a]} of ${M[b].name}'s<br>${unpin}</span></div>
       <button class="btn primary" id="show-pair">Show on map</button>`;
     $('show-pair').addEventListener('click', () => showPair(a, b));
   }
@@ -766,9 +796,21 @@ map.on('load', async () => {
   }
   const cellAt = e => { const bx = mxo.getBoundingClientRect(); const r = Math.floor((e.clientY - bx.top) / cell), c = Math.floor((e.clientX - bx.left) / cell);
     return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null; };
-  mxo.addEventListener('mousemove', e => { hov = cellAt(e); heatOverlay(); pairCard(); });
-  mxo.addEventListener('mouseleave', () => { hov = null; heatOverlay(); pairCard(); });
-  mxo.addEventListener('click', e => { cur = cellAt(e); hov = null; heatOverlay(); pairCard(); });
+  const cellTip = ([r, c]) => { const a = order[r], b = order[c], t = J[a * N + b];
+    return a === b ? `<b>${M[a].name}</b> · same market` : `<b>${M[a].name} ↔ ${M[b].name}</b><br>${t ? `${fmt(t)} journeys · ${pct(C[a * N + b])} with stops` : 'No sampled journeys'}<br><span class="muted">Click to pin</span>`; };
+  const same = (x, y) => x && y && x[0] === y[0] && x[1] === y[1];
+  mxo.addEventListener('mousemove', e => {
+    if (phone()) return;
+    const rc = cellAt(e);
+    if (!same(rc, hov)) { hov = rc; heatOverlay(); }
+    rc && !same(rc, cur) ? showTip(e.clientX, e.clientY, cellTip(rc)) : hideTip();
+  });
+  mxo.addEventListener('mouseleave', () => { hov = null; heatOverlay(); hideTip(); });
+  mxo.addEventListener('click', e => {
+    const rc = cellAt(e); if (!rc) return;
+    cur = same(rc, cur) ? null : rc;
+    hideTip(); heatOverlay(); pairCard();
+  });
   mxo.addEventListener('focus', () => { if (!cur) cur = S.sel !== null ? [pos[S.sel], pos[P[S.sel][0]]] : [0, 1]; heatOverlay(); pairCard(); });
   mxo.addEventListener('keydown', e => {
     const d = { ArrowUp:[-1, 0], ArrowDown:[1, 0], ArrowLeft:[0, -1], ArrowRight:[0, 1] }[e.key];
@@ -778,6 +820,7 @@ map.on('load', async () => {
       cur = [Math.min(N - 1, Math.max(0, cur[0] + d[0])), Math.min(N - 1, Math.max(0, cur[1] + d[1]))];
       heatOverlay(); pairCard();
     } else if ((e.key === 'Enter' || e.key === ' ') && cur && cur[0] !== cur[1]) { e.preventDefault(); showPair(order[cur[0]], order[cur[1]]); }
+    else if (e.key === 'Escape' && cur) { e.stopPropagation(); cur = null; heatOverlay(); pairCard(); }
   });
   document.querySelectorAll('[data-order]').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('[data-order]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -808,7 +851,7 @@ $('about-open').addEventListener('click', e => { e.preventDefault(); about.showM
 $('about-close').addEventListener('click', () => about.close());
 about.addEventListener('click', e => { if (e.target === about) about.close(); });
 // header height follows the title, which wraps on narrow screens
-const fitHead = () => { document.documentElement.style.setProperty('--head', document.querySelector('.top').offsetHeight + 'px'); map.resize(); };
+const fitHead = () => { document.documentElement.style.setProperty('--head', document.querySelector('.top').offsetHeight + 'px'); if (map) map.resize(); };
 new ResizeObserver(fitHead).observe(document.querySelector('.top'));
 </script>
 </body>
