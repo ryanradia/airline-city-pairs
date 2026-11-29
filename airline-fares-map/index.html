@@ -16,6 +16,7 @@
   .top { position:fixed; top:0; left:0; right:0; min-height:64px; z-index:5; display:flex; align-items:center; gap:18px;
          padding:0 18px; background:var(--teal); color:#fff; }
   .top h1 { font-size:19px; margin:0; padding:9px 0 1px; letter-spacing:.2px; line-height:1.25; }
+  .top .period { font-size:14px; font-weight:600; color:#e6f1f3; margin:1px 0 2px; }
   .top .subtitle { font-size:12.5px; color:#cfe3e8; margin:0 0 9px; }
   .tabs { margin-left:auto; display:flex; gap:4px; background:#0b3a46; padding:3px; border-radius:8px; }
   .tabs button { border:0; background:none; color:#cfe3e8; padding:7px 16px; border-radius:6px; cursor:pointer; font-weight:600; min-height:36px; }
@@ -158,7 +159,8 @@
   @media (max-width:700px) {
     .top { gap:8px; padding:0 10px; }
     .top { min-height:58px; } .top h1 { font-size:13.5px; padding:6px 0 1px; }
-    .top .subtitle { font-size:11px; margin:0 0 6px; }
+    .top .period { font-size:12px; margin:1px 0 6px; }
+    .top .subtitle { display:none; }
     .desk-only, .lg-base { display:none; }
     .phone-only { display:inline; }
     .key { padding:6px 10px; margin-bottom:8px; }
@@ -171,7 +173,7 @@
     .side.dragging { transition:none; user-select:none; }
     .bar { padding:10px 10px; }
     .side.has-sel .bar { padding-top:0; }
-    #q { font-size:16px; min-height:44px; }   /* 16px stops iOS zooming in on focus */
+    #q { font-size:16px; min-height:38px; padding:5px 10px; }   /* 16px stops iOS zooming in on focus */
     #qbtn { width:44px; }
     #sugg { top:auto; bottom:calc(100% + 6px); max-height:50vh; }   /* opens upward from the bottom bar */
     #sugg li { min-height:44px; }
@@ -182,15 +184,19 @@
     .side.open .bar { padding-top:0; }
     #handle svg { width:22px; height:22px; transition:transform .2s; }
     .side.open #handle svg { transform:rotate(180deg); }
-    #explore { display:block; min-height:44px; min-width:92px; }
+    #explore { display:block; min-height:38px; min-width:84px; }
     .side:not(.open) .side-body { display:none; }
     .side-body { padding:0 12px 12px; display:flex; flex-direction:column; }
     .side-body > * { flex-shrink:0; }
-    #cb { order:-4; } #cb select { min-height:44px; font-size:16px; }   /* Color by, */
+    #cb { order:-4; margin-bottom:8px; font-size:12px; } #cb select { min-height:36px; padding:4px 8px; font-size:16px; }   /* Color by, */
     #controls { order:-3; }                     /* Top 10 / 25 / All 99, */
     #legend { order:-2; }                       /* then the key, */
     #info { order:-1; margin-bottom:12px; }   /* then destinations */
     .seg button, .btn { min-height:44px; }
+    .controls .seg button, .controls .btn { min-height:36px; padding:4px 8px; font-size:13.5px; }
+    .controls { margin-bottom:8px; }
+    .lg-conn { display:none; }
+    .lg-sw.air { display:grid; grid-template-columns:repeat(3, max-content); gap:2px 14px; font-size:11.5px; }
     #list tr.row td { height:44px; }
     #list tr.extra { display:none; }
     #list.all tr.extra { display:table-row; }
@@ -206,7 +212,8 @@
 <body>
 <header class="top">
   <div>
-    <h1 id="title">Airline market share and average fares between the 100 busiest U.S. city markets · July 2025–June 2026</h1>
+    <h1 id="title">Airline market share and average fares between the 100 busiest U.S. city markets</h1>
+    <div class="period" id="period">July 2025–June 2026</div>
     <div class="subtitle">Airline that sold each domestic ticket · one-way fares excl. tax</div>
   </div>
   <div class="tabs" role="tablist" aria-label="View">
@@ -287,7 +294,7 @@
       <li>Share is the airline’s share of all journeys on the pair. Shares use all journeys, including award tickets, so pair totals match the table and connections map.</li>
       <li>“Multiple airlines” is a journey ticketed with more than one marketing carrier. “Not reported” is a record with no marketing carrier. These all have $0 fares and are concentrated in short pairs such as Los Angeles–San Diego and New York–Philadelphia. Neither one counts as top airline.</li>
       <li>Airlines with under 100,000 journeys among these pairs (e.g., Cape Air, Southern Airways Express) are grouped as “Other airlines.” In pair tables, airlines under 1% of the pair are combined into one row.</li>
-      <li>Top airline is the airline with the most journeys on the pair. Each airline has its own color, the same everywhere on the page. Gray is used only for “Not reported,” “Multiple airlines,” and “Other airlines.”</li>
+      <li>Top airline is the airline with the most journeys on the pair. The ten largest airlines have their own colors, the same everywhere on the page. Breeze, Avelo, Sun Country, “Not reported,” “Multiple airlines,” and “Other airlines” are gray.</li>
     </ul>
     <h3>Fares</h3>
     <ul>
@@ -324,8 +331,8 @@
 const RAMP = ['#7fb6f2', '#3d8fe8', '#1f66c4', '#124a91', '#0a2f63'];   // one-hue ordinal ramp (fare, shares)
 // airline colors: every named airline, fixed everywhere (map, heatmap, bars); gray only for Not reported / Multiple / Other
 const AIR = { AA:'#257de0', DL:'#ec4647', UA:'#00b894', WN:'#f2a600', AS:'#6a4ce2', B6:'#ee7fac', F9:'#008a17', NK:'#f47230',
-              G4:'#8c5a2b', MX:'#0b6e78', HA:'#b3006b', SY:'#7fd3e0', XP:'#1b2f63' }, AIR_OTHER = '#8a96a3';
-const AIR_ORDER = ['AA', 'DL', 'UA', 'WN', 'AS', 'B6', 'F9', 'NK', 'G4', 'MX', 'HA', 'SY', 'XP'];
+              G4:'#8c5a2b', HA:'#b3006b' }, AIR_OTHER = '#8a96a3';   // Breeze, Avelo, Sun Country: gray (user's call)
+const AIR_ORDER = ['AA', 'DL', 'UA', 'WN', 'AS', 'B6', 'F9', 'NK', 'G4', 'HA'];
 const NA = '#c9cfd6';                       // fare not shown (under 100 records)
 const NO_LEAD = new Set(['--', '99', 'OT']);
 const MODES = {
@@ -442,7 +449,7 @@ if (map) map.on('load', async () => {
   const M = D.markets, N = M.length;
   const [p0, p1] = D.period.split('_to_').map(s => s.split('-'));
   const month = ([y, m]) => new Date(+y, +m - 1).toLocaleString('en-US', { month:'long' }) + ' ' + y;
-  $('title').textContent = `Airline market share and average fares between the 100 busiest U.S. city markets · ${month(p0)}–${month(p1)}`;
+  $('period').textContent = `${month(p0)}–${month(p1)}`;
 
   const J = new Float64Array(N * N), C = new Float64Array(N * N);
   D.pairs.forEach(([i, j, t, c]) => { J[i * N + j] = J[j * N + i] = t; C[i * N + j] = C[j * N + i] = c; });
@@ -629,12 +636,12 @@ if (map) map.on('load', async () => {
       <div class="lg-title">Circle area: journeys<span class="desk-only"> with ${M[i].name}</span></div>
       <div class="sizes">${vals.map(v => { const r = circle(v, max, R_MAX_SEL); return `<div>${sw.replace('style="', `style="width:${2 * r}px;height:${2 * r}px;`)}${short(v)}</div>`; }).join('')}</div>
       <div class="lg-note desk-only">Sizes rescale for each selected city</div></div><div class="lg-grp">
-      ${colorKey}</div></div><div class="lg-lines"><i class="gray"></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div>${base}`;
+      ${S.mode === 'top' ? '' : colorKey}</div></div>${S.mode === 'top' ? colorKey : ''}<div class="lg-lines lg-conn"><i class="gray"></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div>${base}`;
   }
   // color key for the current mode (sidebar and heatmap)
   function colorScale() {
-    if (S.mode === 'top') return `<div class="lg-sw">${AIR_ORDER.map(c => `<span><span class="sw" style="background:${AIR[c]}"></span>${CNAME[CODES.indexOf(c)]}</span>`).join('')}
-      </div>`;
+    if (S.mode === 'top') return `<div class="lg-sw air">${AIR_ORDER.map(c => `<span><span class="sw" style="background:${AIR[c]}"></span>${CNAME[CODES.indexOf(c)]}</span>`).join('')}
+      <span><span class="sw" style="background:${AIR_OTHER}"></span>Other</span></div>`;
     const md = MODES[S.mode];
     const extra = S.mode === 'fare' ? `<span><span class="sw" style="background:${NA}"></span>Under ${MIN_REC} fare records</span>`
       : S.mode === 'share' ? `<span><span class="sw" style="background:#fff;border-color:#9aa5b1"></span>Doesn't sell this pair</span>` : '';
