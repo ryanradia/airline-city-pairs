@@ -123,6 +123,8 @@
   #about p, #about ul { margin:4px 0 8px; }
   #about ul { padding-left:20px; }
   .maplibregl-ctrl-attrib { font-size:11px; }
+  .maplibregl-canvas-container.maplibregl-interactive { cursor:var(--grab, grab); }
+  .maplibregl-canvas-container.maplibregl-interactive:active { cursor:var(--grabbing, grabbing); }
   .nogl { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; max-width:520px; margin:0 auto;
           padding:24px; font-size:15px; line-height:1.55; }
   .nogl h2 { font-size:20px; margin:0 0 8px; color:var(--teal); }
@@ -259,7 +261,7 @@
       <li><a href="https://www.bts.gov/topics/airlines-and-airports/origin-and-destination-survey-data-market" target="_blank" rel="noopener">BTS DB1C Market data</a> and <a href="https://www.bts.gov/sites/bts.dot.gov/files/DB1C_Description_for_Market.pdf" target="_blank" rel="noopener">record description</a></li>
       <li>CBSA and county boundaries: U.S. Census Bureau, 2025 cartographic boundary files (cb_2025_us_cbsa_500k, cb_2025_us_county_500k)</li>
       <li>Airport locations: BTS National Transportation Atlas Database, Aviation Facilities; FAA airport reference points for PBI and AZA</li>
-      <li>Basemap: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> (Positron style) © OpenMapTiles © OpenStreetMap contributors, rendered with <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre GL JS</a></li>
+      <li>Basemap: state and territory boundaries from <a href="https://github.com/topojson/us-atlas" target="_blank" rel="noopener">U.S. Atlas</a> (derived from U.S. Census Bureau cartographic boundaries) and other countries from <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">World Atlas</a> (derived from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>), rendered with <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre GL JS</a>. Labels use Noto Sans (SIL Open Font License).</li>
     </ul>
   </div>
 </dialog>
@@ -312,11 +314,23 @@ function curve(a, b, steps = 32, bend = 0.2) {
 
 // ---------- map (own basemap: water, Natural Earth countries, U.S. Atlas states; no tile server)
 // pointer over a city: white hand with a dark outline, the same in every browser and OS (falls back to the standard hand)
-const HAND = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <g stroke-linejoin="round" stroke-linecap="round">
-  <path id="h" fill="#ffffff" stroke="#ffffff" stroke-width="3.6" d="M8.5 4.25a2.25 2.25 0 0 1 4.5 0V13v-1a2.25 2.25 0 0 1 4.5 0v1.5v-.5a2.25 2.25 0 0 1 4.5 0v1.5a2 2 0 0 1 4 0V21c0 4.5-2.8 8-7.5 8h-3c-2.7 0-4-1.2-5.3-3l-6.6-6.4a1.8 1.8 0 0 1 2.7-2.4l2.5 2.3z"/>
-  <path fill="#ffffff" stroke="#1f2933" stroke-width="1.6" d="M8.5 4.25a2.25 2.25 0 0 1 4.5 0V13v-1a2.25 2.25 0 0 1 4.5 0v1.5v-.5a2.25 2.25 0 0 1 4.5 0v1.5a2 2 0 0 1 4 0V21c0 4.5-2.8 8-7.5 8h-3c-2.7 0-4-1.2-5.3-3l-6.6-6.4a1.8 1.8 0 0 1 2.7-2.4l2.5 2.3z"/>
-  <path fill="none" stroke="#1f2933" stroke-width="1.4" d="M13 13v3.5M17.5 13.5v3M22 14.5v2.5"/></g></svg>`)}") 11 2, pointer`;
+// map cursors: white hands with a dark outline and a thin white rim, the same in every browser and OS
+// (each falls back to the browser's own cursor). HAND = over a city; GRAB / GRABBING = elsewhere on the map / while dragging.
+function cursorUrl(outline, seps, hot, fallback) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#ffffff" stroke="#ffffff" stroke-width="3.6" d="${outline}"/>
+    <path fill="#ffffff" stroke="#1f2933" stroke-width="1.6" d="${outline}"/>
+    <path fill="none" stroke="#1f2933" stroke-width="1.4" d="${seps}"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hot}, ${fallback}`;
+}
+const HAND = cursorUrl('M8.5 4.25a2.25 2.25 0 0 1 4.5 0V13v-1a2.25 2.25 0 0 1 4.5 0v1.5v-.5a2.25 2.25 0 0 1 4.5 0v1.5a2 2 0 0 1 4 0V21c0 4.5-2.8 8-7.5 8h-3c-2.7 0-4-1.2-5.3-3l-6.6-6.4a1.8 1.8 0 0 1 2.7-2.4l2.5 2.3z',
+  'M13 13v3.5M17.5 13.5v3M22 14.5v2.5', '11 2', 'pointer');
+const GRAB = cursorUrl('M9 17V8a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v11c0 4.5-2.8 8-7.5 8h-2.5c-2.7 0-4-1.2-5.3-3l-4.4-5.5a1.9 1.9 0 0 1 2.9-2.5L9 19.5z',
+  'M13 8v7M17 7v8M21 10v6', '16 16', 'grab');
+const GRABBING = cursorUrl('M8 14a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0v7c0 4.5-2.8 8-7.5 8h-2.5c-2.7 0-4-1.2-5.3-3l-4.4-5.5a1.9 1.9 0 0 1 2.9-2.5L8 18.5z',
+  'M12 14v3M16 14v3M20 14v3', '16 16', 'grabbing');
+document.documentElement.style.setProperty('--grab', GRAB);
+document.documentElement.style.setProperty('--grabbing', GRABBING);
 
 // phones: keep the map on North America, Hawaii, and the Caribbean so it can't be zoomed or dragged off into empty space
 const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -5], [-40, 82]];
