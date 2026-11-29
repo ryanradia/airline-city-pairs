@@ -39,6 +39,7 @@
   #sugg li .ap { color:var(--muted); font-size:12px; text-align:right; }
   #sugg li:hover, #sugg li[aria-selected="true"] { background:#eef4fb; }
   #sugg .none { color:var(--muted); cursor:default; }
+  #sugg li.current { font-weight:700; background:#e3eefc; box-shadow:inset 3px 0 0 var(--teal2); }
   #explore, #handle { display:none; }
   .side-body { flex:1; min-height:0; overflow-y:auto; padding:0 14px 14px; }
   .controls { display:flex; gap:6px; margin:2px 0 10px; }
@@ -54,6 +55,7 @@
   .key { border:1px solid #e4e7eb; border-radius:8px; padding:8px 10px; margin-bottom:10px; }
   .lg-title { font-size:12px; font-weight:600; margin:2px 0; }
   .lg-title .muted { font-weight:400; }
+  .phone-only { display:none; }
   .lg-note { font-size:11px; color:var(--muted); margin:-3px 0 6px; }
   .sizes { display:flex; align-items:flex-end; gap:14px; margin:2px 0 6px; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
   .sizes div { display:flex; flex-direction:column; align-items:center; gap:2px; }
@@ -157,11 +159,16 @@
     .top { gap:8px; padding:0 10px; }
     .top { min-height:58px; } .top h1 { font-size:13.5px; padding:6px 0 1px; }
     .top .subtitle { font-size:11px; margin:0 0 6px; }
-    .desk-only { display:none; }
+    .desk-only, .lg-base { display:none; }
+    .phone-only { display:inline; }
+    .key { padding:6px 10px; margin-bottom:8px; }
+    .lg-row { display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:start; }   /* sizes and colors side by side */
+    .lg-row .sizes { gap:10px; margin-bottom:2px; }
     .tabs button { padding:6px 10px; min-height:44px; }
     .view { right:0; bottom:var(--bar); }
     .side { top:auto; left:0; width:auto; border-left:0; border-radius:14px 14px 0 0; box-shadow:0 -2px 14px #0003; }
-    .side.open { max-height:62vh; }
+    .side.open { height:var(--sheet-h, max(290px, 40vh)); max-height:calc(100% - var(--head) - 40px); }
+    .side.dragging { transition:none; user-select:none; }
     .bar { padding:10px 10px; }
     .side.has-sel .bar { padding-top:0; }
     #q { font-size:16px; min-height:44px; }   /* 16px stops iOS zooming in on focus */
@@ -169,17 +176,20 @@
     #sugg { top:auto; bottom:calc(100% + 6px); max-height:50vh; }   /* opens upward from the bottom bar */
     #sugg li { min-height:44px; }
     /* arrow at the top of the sheet: slide the results down to see the map, or back up */
-    .side.has-sel #handle { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0;
-                            background:none; color:var(--muted); font-size:12.5px; cursor:pointer; padding:0; }
+    .side.open #handle, .side.has-sel #handle { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0;
+                            background:none; color:var(--muted); font-size:12.5px; cursor:grab; padding:0; touch-action:none; position:relative; }
+    #handle::before { content:""; position:absolute; top:5px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:#c5ccd3; }
+    .side.open .bar { padding-top:0; }
     #handle svg { width:22px; height:22px; transition:transform .2s; }
     .side.open #handle svg { transform:rotate(180deg); }
     #explore { display:block; min-height:44px; min-width:92px; }
     .side:not(.open) .side-body { display:none; }
     .side-body { padding:0 12px 12px; display:flex; flex-direction:column; }
     .side-body > * { flex-shrink:0; }
-    #cb { order:-3; } #cb select { min-height:44px; font-size:16px; }
-    #controls { order:-2; }                     /* Top 10 / 25 / All 99 first, */
-    #info { order:-1; margin-bottom:12px; }   /* then destinations, then the key */
+    #cb { order:-4; } #cb select { min-height:44px; font-size:16px; }   /* Color by, */
+    #controls { order:-3; }                     /* Top 10 / 25 / All 99, */
+    #legend { order:-2; }                       /* then the key, */
+    #info { order:-1; margin-bottom:12px; }   /* then destinations */
     .seg button, .btn { min-height:44px; }
     #list tr.row td { height:44px; }
     #list tr.extra { display:none; }
@@ -277,7 +287,7 @@
       <li>Share is the airline’s share of all journeys on the pair. Shares use all journeys, including award tickets, so pair totals match the table and connections map.</li>
       <li>“Multiple airlines” is a journey ticketed with more than one marketing carrier. “Not reported” is a record with no marketing carrier. These all have $0 fares and are concentrated in short pairs such as Los Angeles–San Diego and New York–Philadelphia. Neither one counts as top airline.</li>
       <li>Airlines with under 100,000 journeys among these pairs (e.g., Cape Air, Southern Airways Express) are grouped as “Other airlines.” In pair tables, airlines under 1% of the pair are combined into one row.</li>
-      <li>Top airline is the airline with the most journeys on the pair. The eight largest airlines (American, Delta, United, Southwest, Alaska, JetBlue, Frontier, Spirit) have their own colors, the same everywhere on the page; all other airlines are gray.</li>
+      <li>Top airline is the airline with the most journeys on the pair. Each airline has its own color, the same everywhere on the page. Gray is used only for “Not reported,” “Multiple airlines,” and “Other airlines.”</li>
     </ul>
     <h3>Fares</h3>
     <ul>
@@ -312,9 +322,10 @@
 <script>
 // ---------- constants
 const RAMP = ['#7fb6f2', '#3d8fe8', '#1f66c4', '#124a91', '#0a2f63'];   // one-hue ordinal ramp (fare, shares)
-// airline colors: the 8 largest airlines, fixed everywhere (map, heatmap, bars); all others gray
-const AIR = { AA:'#257de0', DL:'#ec4647', UA:'#00b894', WN:'#f2a600', AS:'#6a4ce2', B6:'#ee7fac', F9:'#008a17', NK:'#f47230' }, AIR_OTHER = '#8a96a3';
-const AIR_ORDER = ['AA', 'DL', 'UA', 'WN', 'AS', 'B6', 'F9', 'NK'];
+// airline colors: every named airline, fixed everywhere (map, heatmap, bars); gray only for Not reported / Multiple / Other
+const AIR = { AA:'#257de0', DL:'#ec4647', UA:'#00b894', WN:'#f2a600', AS:'#6a4ce2', B6:'#ee7fac', F9:'#008a17', NK:'#f47230',
+              G4:'#8c5a2b', MX:'#0b6e78', HA:'#b3006b', SY:'#7fd3e0', XP:'#1b2f63' }, AIR_OTHER = '#8a96a3';
+const AIR_ORDER = ['AA', 'DL', 'UA', 'WN', 'AS', 'B6', 'F9', 'NK', 'G4', 'MX', 'HA', 'SY', 'XP'];
 const NA = '#c9cfd6';                       // fare not shown (under 100 records)
 const NO_LEAD = new Set(['--', '99', 'OT']);
 const MODES = {
@@ -385,7 +396,7 @@ document.documentElement.style.setProperty('--grab', GRAB);
 document.documentElement.style.setProperty('--grabbing', GRABBING);
 
 // phones: keep the map on North America, Hawaii, and the Caribbean so it can't be zoomed or dragged off into empty space
-const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -5], [-40, 82]];
+const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -45], [-40, 82]];
 const hasWebGL = (() => { try { const c = document.createElement('canvas');
   return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
 let map = null;
@@ -415,8 +426,11 @@ if (map) {
   $('legend').style.display = 'none';
 }
 
-function sheetHeight() { return phone() ? $('side').getBoundingClientRect().height - $('side').querySelector('.bar').offsetHeight : 0; }
-function mapPadding() { return { top:40, left:40, right:40, bottom:40 + sheetHeight() }; }
+function sheetOverlap() {   // how much of the map the phone results sheet covers
+  if (!phone() || !map) return 0;
+  return Math.max(0, map.getCanvas().getBoundingClientRect().bottom - $('side').getBoundingClientRect().top);
+}
+function mapPadding() { const p = phone() ? 18 : 40; return { top:p, left:p, right:p, bottom:p + sheetOverlap() }; }
 function homePadding() { return phone() ? { top:12, bottom:12, left:8, right:8 } : { top:24, bottom:24, left:24, right:24 }; }
 
 const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(`Could not load ${u} (HTTP ${r.status}).`); return r.json(); });
@@ -511,8 +525,8 @@ if (map) map.on('load', async () => {
     paint:{ 'line-color':STATE_LINE, 'line-width':['interpolate', ['linear'], ['zoom'], 3, 0.6, 7, 1.3] } });
   map.addLayer({ id:'area-hover', type:'line', source:'mkts',
     paint:{ 'line-color':SEL, 'line-width':1.6, 'line-opacity':['case', ['boolean', ['feature-state', 'hover'], false], 0.9, 0] } });
-  map.addLayer({ id:'arc-casing', type:'line', source:'arcs', layout:{ 'line-cap':'round', 'line-join':'round' },
-    paint:{ 'line-color':'#ffffff', 'line-width':['+', ['get', 'w'], 2] } });
+  map.addLayer({ id:'arc-casing', type:'line', source:'arcs', layout:{ 'line-cap':'round', 'line-join':'round', 'line-sort-key':['get', 'z'] },
+    paint:{ 'line-color':['coalesce', ['get', 'cc'], '#ffffff'], 'line-width':['+', ['get', 'w'], ['coalesce', ['get', 'cw'], 2]] } });
   map.addLayer({ id:'arc', type:'line', source:'arcs', layout:{ 'line-cap':'round', 'line-join':'round', 'line-sort-key':['get', 'z'] },
     paint:{ 'line-color':['get', 'c'], 'line-width':['get', 'w'] } });
   const radius = ['interpolate', ['linear'], ['zoom'], 2, ['*', ['get', 'r'], 0.7], 4, ['get', 'r'], 7, ['*', ['get', 'r'], 1.6]];
@@ -565,12 +579,12 @@ if (map) map.on('load', async () => {
     const max = J[i * N + P[i][0]] || 1;
     list.sort((a, b) => J[i * N + a] - J[i * N + b]).forEach((j, z) => {
       const t = J[i * N + j], s = Math.sqrt(t / max), w = 1.5 + 8.5 * s, pts = geom(i, j);
-      const c = j === h ? SEL : colorOf(measure(i, j)) || NA;
+      const c = colorOf(measure(i, j)) || NA, on = j === h;   // highlighted pair keeps its color, gets a dark outline
       const shown = progress * STEPS, per = STEPS / K;
       for (let k = 0; k < K; k++) {
         const a = k * per; if (a >= shown) break;
         const b = Math.min((k + 1) * per, Math.ceil(shown));
-        feats.push({ type:'Feature', properties:{ w:w * (1 - 0.65 * k / (K - 1)), c, z:j === h ? 1e6 : z * K + k },
+        feats.push({ type:'Feature', properties:{ w:w * (1 - 0.65 * k / (K - 1)), c, cc:on ? SEL : '#ffffff', cw:on ? 5 : 2, z:on ? 1e6 : z * K + k },
           geometry:{ type:'LineString', coordinates:pts.slice(a, b + 1) } });
       }
     });
@@ -600,7 +614,7 @@ if (map) map.on('load', async () => {
   function legend() {
     const z = zoomFactor(map.getZoom()), i = S.sel;
     const circle = (v, max, R) => Math.max(2, R * Math.sqrt(v / max) * z);
-    const base = `<div class="lg-lines"><i class="state"></i>State and territory lines <i class="metro" style="margin-left:8px"></i>Metro areas (CBSAs)</div>`;
+    const base = `<div class="lg-lines lg-base"><i class="state"></i>State and territory lines <i class="metro" style="margin-left:8px"></i>Metro areas (CBSAs)</div>`;
     const sw = '<span style="background:#8a96a3b3;box-shadow:0 0 0 1px #8a96a3"></span>';
     const colorKey = `<div class="lg-title">Color: ${modeName().toLowerCase().replace(/^./, s => s.toUpperCase())}${i === null ? ' <span class="muted">(journeys with the other 99)</span>' : ' on each pair'}</div>${colorScale()}`;
     if (i === null) {
@@ -611,15 +625,16 @@ if (map) map.on('load', async () => {
       return;
     }
     const max = J[i * N + P[i][0]] || 1, vals = [nice(max), nice(max / 5), nice(max / 25)];
-    $('legend').innerHTML = `<div class="lg-title">Circle area: journeys with ${M[i].name}</div>
+    $('legend').innerHTML = `<div class="lg-row"><div class="lg-grp">
+      <div class="lg-title">Circle area: journeys<span class="desk-only"> with ${M[i].name}</span></div>
       <div class="sizes">${vals.map(v => { const r = circle(v, max, R_MAX_SEL); return `<div>${sw.replace('style="', `style="width:${2 * r}px;height:${2 * r}px;`)}${short(v)}</div>`; }).join('')}</div>
-      <div class="lg-note desk-only">Sizes rescale for each selected city</div>
-      ${colorKey}<div class="lg-lines"><i class="gray"></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div>${base}`;
+      <div class="lg-note desk-only">Sizes rescale for each selected city</div></div><div class="lg-grp">
+      ${colorKey}</div></div><div class="lg-lines"><i class="gray"></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div>${base}`;
   }
   // color key for the current mode (sidebar and heatmap)
   function colorScale() {
     if (S.mode === 'top') return `<div class="lg-sw">${AIR_ORDER.map(c => `<span><span class="sw" style="background:${AIR[c]}"></span>${CNAME[CODES.indexOf(c)]}</span>`).join('')}
-      <span><span class="sw" style="background:${AIR_OTHER}"></span>Other airline</span></div>`;
+      </div>`;
     const md = MODES[S.mode];
     const extra = S.mode === 'fare' ? `<span><span class="sw" style="background:${NA}"></span>Under ${MIN_REC} fare records</span>`
       : S.mode === 'share' ? `<span><span class="sw" style="background:#fff;border-color:#9aa5b1"></span>Doesn't sell this pair</span>` : '';
@@ -737,6 +752,13 @@ if (map) map.on('load', async () => {
     S.pinned = i === null ? false : pin;
     if (changed) { S.sel = i; S.hp = null; S.pair = null; S.all = false; drawPoints(); drawAreas(); drawArcs(true); legend(); }
     else if (i === null) S.pair = null;
+    // keep the city box in step with the selected city (hover previews on desktop don't change it; nor does a search being typed)
+    const q = $('q');
+    if (document.activeElement !== q) {
+      if (i !== null && S.pinned) q.value = M[i].name;
+      else if (i === null) q.value = '';
+      q.style.borderColor = '';
+    }
     renderInfo();
     if (S.pinned && phone() && changed) openSheet(true);
     else openSheet($('side').classList.contains('open'));   // refresh the sheet's arrow and label
@@ -777,7 +799,7 @@ if (map) map.on('load', async () => {
     if (!t || !p) return 'No sampled journeys';
     return `${fmt(t)} journeys · ${p.fare == null ? 'fare not shown' : `avg fare ${usd(p.fare)}`}<br>${top3(p)}${S.mode === 'share' ? `<br>${measureText(i, j)}` : ''}`; };
   const pairHtml = (i, j) => `<b>${M[i].name} ↔ ${M[j].name}</b><br>${pairLines(i, j)}<br>
-      <span class="muted">${S.pinned ? 'Click for every airline' : 'Click to keep ' + M[i].name + ' selected'}</span>`;
+      <span class="muted">${S.pinned ? 'Click to select ' + M[j].name + ' instead' : 'Click to keep ' + M[i].name + ' selected'}</span>`;
   const marketHtml = j => `<b>${M[j].name}</b><br>${fmt(M[j].total)} journeys · #${M[j].rank} of 100<br>
       With the other 99: ${measureText(j, null)}<br>
       <span class="muted">${S.pinned && S.sel === j ? 'Click to clear' : 'Click to keep selected'}</span>`;
@@ -823,7 +845,6 @@ if (map) map.on('load', async () => {
     const j = marketAt(e.point);
     if (j === null) { if (!phone()) select(null, { pin:false }); hideTip(); return; }
     if (S.pinned && j === S.sel) { if (!phone()) select(null, { pin:false }); else openSheet(true); return; }
-    if (S.pinned && S.sel !== null && J[S.sel * N + j] > 0) { openPair(j); hideTip(); return; }   // partner: its airline table
     select(j, { pin:true, fly:true });   // phones: a tap selects the city and opens its results
     hideTip();
   });
@@ -891,6 +912,8 @@ if (map) map.on('load', async () => {
       : '<li class="none" role="option" aria-disabled="true">No matching city or airport</li>';
     sugg.hidden = false; q.setAttribute('aria-expanded', 'true'); $('qbtn').setAttribute('aria-expanded', 'true');
     sugg.scrollTop = 0;
+    const cur = S.sel !== null && S.pinned ? sugg.querySelector(`li[data-i="${S.sel}"]`) : null;   // mark and show the selected city
+    if (cur) { cur.classList.add('current'); cur.setAttribute('aria-current', 'true'); sugg.scrollTop = cur.offsetTop - sugg.clientHeight / 2 + cur.offsetHeight / 2; }
   }
   function closeSugg() {
     sugg.hidden = true; active = -1; q.setAttribute('aria-expanded', 'false'); $('qbtn').setAttribute('aria-expanded', 'false');
@@ -929,7 +952,36 @@ if (map) map.on('load', async () => {
     $('handle-text').textContent = open || S.sel === null ? '' : `Show ${M[S.sel].name}`;
   }
   $('explore').addEventListener('click', () => openSheet(!$('side').classList.contains('open')));
-  $('handle').addEventListener('click', () => {
+  // drag the handle to any height; pull it nearly shut to close. A tap (no drag) toggles, as before.
+  const side = $('side'), handle = $('handle');
+  let drag = null, dragged = false;
+  handle.addEventListener('pointerdown', e => {
+    if (!phone()) return;
+    drag = { y:e.clientY, h:side.getBoundingClientRect().height, closedH:side.classList.contains('open') ? null : side.getBoundingClientRect().height, moved:false };
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 6) return;
+    drag.moved = true; side.classList.add('dragging');
+    if (!side.classList.contains('open')) openSheet(true);
+    document.documentElement.style.setProperty('--sheet-h', Math.max(110, drag.h - dy) + 'px');
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag; drag = null; side.classList.remove('dragging');
+    if (!d.moved) return;
+    dragged = true;   // swallow the click that follows a drag
+    if (side.getBoundingClientRect().height < 170) {   // pulled nearly shut: close, and reopen next time at the default height
+      openSheet(false);
+      document.documentElement.style.removeProperty('--sheet-h');
+    }
+  };
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+  handle.addEventListener('click', () => {
+    if (dragged) { dragged = false; return; }
     const open = !$('side').classList.contains('open');
     openSheet(open);
     // re-center on the selection: use the freed-up space when sliding down; refit only if needed when sliding up

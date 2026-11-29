@@ -18,8 +18,8 @@ servers.
 - **Destination list:** for the selected market, journeys, average fare, top airline, and a 100% stacked bar of airline
   shares for each destination, plus one bar for all its journeys with the other 99. Hover a bar segment for that
   airline's share, journeys, and average fare.
-- **Airline colors:** American, Delta, United, Southwest, Alaska, JetBlue, Frontier, Spirit; all others gray. Same
-  colors on map, heatmap, and bars.
+- **Airline colors:** each airline has its own color, same on map, heatmap, and bars. Gray only for "Not reported,"
+  "Multiple airlines," and "Other airlines."
 - **Airline table:** click a destination (in the list or on the map) to see every airline on the pair, with share,
   journeys, % with stops, average fare, and tax.
 - **Heatmap tab:** full 100 × 100 grid, ordered by region or rank. Click a cell for the pair's airline table; "Show on
