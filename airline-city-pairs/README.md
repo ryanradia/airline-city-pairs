@@ -12,7 +12,7 @@ https://ryanradia.github.io/airline-city-pairs/airline-connections-map/
 
 **Interactive table:** `index.html`, served by GitHub Pages.
 - Desktop version is a searchable table, sortable by any column, and scrolling with a sticky header.
-- On phones (600px wide or less) each pair is a compact card, with a search box and "Sort" menu.
+- On phones (600px wide or less) it's the same table, with smaller text and wrapped city names.
 - Search matches city-market names or any airport code in a market (e.g., "JFK" finds New York City).
 - "Methodology & sources" pop-up summarizes the methods. Keep in sync with `METHODS.md` when method
   changes (pop-up text is in `scripts/page_template.html`).

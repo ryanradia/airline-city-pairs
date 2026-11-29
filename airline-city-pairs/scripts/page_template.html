@@ -97,9 +97,15 @@
     .maplink { font-size: 14px; margin-bottom: 12px; }
     .search { flex-basis: 100%; max-width: none; }
     .search input { font-size: 16px; }   /* 16px stops iOS zooming in on focus */
-    .sort { display: flex; }
-    .scroller { display: none; }
-    .cards { display: block; }
+    /* phones get the same table as desktop, just compressed */
+    .scroller { max-height: 75vh; }
+    table { min-width: 0; font-size: 10px; }
+    thead th { font-size: 9px; padding: 6px 2px 5px; }
+    th button { gap: 1px; }
+    th .arrow { width: 5px; font-size: 6px; }
+    td { padding: 4px 2px; line-height: 1.2; }
+    td.rank { width: 22px; }
+    td.city { white-space: normal; }
     .notes, .meta { font-size: 11.5px; }
     #about .content { padding: 4px 16px 16px; font-size: 13.5px; }
   }
@@ -118,15 +124,6 @@
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.6 10.6 15 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       <input id="q" type="search" placeholder="Search city or airport code (e.g., JFK)" aria-label="Search city markets or airport codes" autocomplete="off">
     </label>
-    <label class="sort">Sort
-      <select id="sort" aria-label="Sort by">
-        <option value="0:asc">Rank</option>
-        <option value="5:desc">Highest % with stops</option>
-        <option value="5:asc">Lowest % with stops</option>
-        <option value="1:asc">City market 1, A–Z</option>
-        <option value="2:asc">City market 2, A–Z</option>
-      </select>
-    </label>
     <span class="count" id="count" aria-live="polite"></span>
   </div>
 
@@ -136,7 +133,6 @@
       <tbody id="body"></tbody>
     </table>
   </div>
-  <ol class="cards" id="cards" aria-label="Top 100 city pairs"></ol>
 
   <div class="notes">__NOTES__</div>
   <div class="meta">
@@ -192,7 +188,6 @@ const COLS = [
 const fmt = n => n.toLocaleString("en-US");
 const pct = n => n.toFixed(1) + "%";
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const phone = matchMedia("(max-width: 600px)");
 let sortCol = 0, asc = true, query = "";
 
 const codeHit = name => query.length === 3 && (CODES[name] || []).includes(query.toUpperCase());
@@ -209,13 +204,6 @@ function cell(r, i) {
   if (i === 0) return r[0];
   if (i === 5) return pct(r[5]);
   return fmt(r[i]);
-}
-
-function card(r) {
-  return `<li class="card"><span class="rk">${r[0]}</span>
-    <div class="pair">${hl(r[1])}<span class="dash">–</span>${hl(r[2])}</div>
-    <div class="tot"><b>${fmt(r[3])}</b> journeys in 12 months</div>
-    <div class="stats"><span><b>${fmt(r[4])}</b> a day each way</span><span><b>${pct(r[5])}</b> with stops</span></div></li>`;
 }
 
 function renderHead() {
@@ -241,26 +229,15 @@ function render() {
     return (asc ? o : -o) || a[0] - b[0];
   });
   const none = `No city pairs match “${esc(query)}”.`;
-  if (phone.matches) {
-    document.getElementById("cards").innerHTML = rows.length ? rows.map(card).join("") : `<li class="empty">${none}</li>`;
-  } else {
-    renderHead();
-    document.getElementById("body").innerHTML = rows.length
-      ? rows.map(r => "<tr>" + COLS.map((c, i) => `<td class="${c.cls}">${cell(r, i)}</td>`).join("") + "</tr>").join("")
-      : `<tr><td class="empty" colspan="${COLS.length}">${none}</td></tr>`;
-  }
-  const opt = `${sortCol}:${asc ? "asc" : "desc"}`;
-  const sel = document.getElementById("sort");
-  if ([...sel.options].some(o => o.value === opt)) sel.value = opt;
+  renderHead();
+  document.getElementById("body").innerHTML = rows.length
+    ? rows.map(r => "<tr>" + COLS.map((c, i) => `<td class="${c.cls}">${cell(r, i)}</td>`).join("") + "</tr>").join("")
+    : `<tr><td class="empty" colspan="${COLS.length}">${none}</td></tr>`;
   document.getElementById("count").textContent =
     rows.length === DATA.length ? `${DATA.length} pairs` : `${rows.length} of ${DATA.length} pairs`;
 }
 
 document.getElementById("q").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
-document.getElementById("sort").addEventListener("change", e => {
-  const [c, d] = e.target.value.split(":"); sortCol = +c; asc = d === "asc"; render();
-});
-phone.addEventListener("change", render);
 const about = document.getElementById("about");
 document.getElementById("about-open").onclick = e => { e.preventDefault(); about.showModal(); };
 document.getElementById("about-close").onclick = () => about.close();
