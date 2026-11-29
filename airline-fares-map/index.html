@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airline Market Share and Average Fares Between the 100 Busiest U.S. City Markets, July 2025–June 2026</title>
+<meta name="description" content="Interactive map and heatmap of airline market share and average one-way fares between the 100 busiest U.S. city markets, July 2025–June 2026, from the BTS DB1C Market survey.">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+  :root { --ink:#1f2933; --muted:#52606d; --line:#d9dee3; --teal:#0f4c5c; --teal2:#16697a; --arc:#eb6834; --sel:#26313b;
+          --side:360px; --head:64px; --bar:64px; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:#dcebf5; }
+  button, input { font:inherit; }
+  /* header */
+  .top { position:fixed; top:0; left:0; right:0; min-height:64px; z-index:5; display:flex; align-items:center; gap:18px;
+         padding:0 18px; background:var(--teal); color:#fff; }
+  .top h1 { font-size:19px; margin:0; padding:9px 0 1px; letter-spacing:.2px; line-height:1.25; }
+  .top .subtitle { font-size:12.5px; color:#cfe3e8; margin:0 0 9px; }
+  .tabs { margin-left:auto; display:flex; gap:4px; background:#0b3a46; padding:3px; border-radius:8px; }
+  .tabs button { border:0; background:none; color:#cfe3e8; padding:7px 16px; border-radius:6px; cursor:pointer; font-weight:600; min-height:36px; }
+  .tabs button[aria-selected="true"] { background:#fff; color:var(--teal); }
+  /* layout */
+  .view { position:fixed; top:var(--head); left:0; right:var(--side); bottom:0; }
+  #map { position:absolute; inset:0; }
+  #heat { position:absolute; inset:0; overflow:auto; background:#f7f8f9; padding:14px 18px; }
+  #heat[hidden], #map[hidden] { display:none; }
+  .side { position:fixed; top:var(--head); right:0; bottom:0; width:var(--side); z-index:4; background:#fff; border-left:1px solid var(--line);
+          display:flex; flex-direction:column; font-size:13px; line-height:1.45; }
+  .bar { display:flex; gap:8px; padding:12px 14px 8px; }
+  .combo { position:relative; flex:1; min-width:0; display:flex; }
+  #q { flex:1; min-width:0; padding:8px 10px; border:1px solid #c5ccd3; border-right:0; border-radius:8px 0 0 8px; }
+  #qbtn { flex:none; width:40px; border:1px solid #c5ccd3; border-radius:0 8px 8px 0; background:#fff; color:var(--muted); cursor:pointer; font-size:14px; }
+  #qbtn:hover { background:#f4f6f8; }
+  #sugg { position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:30; margin:0; padding:4px 0; list-style:none; background:#fff;
+          border:1px solid #c5ccd3; border-radius:8px; box-shadow:0 6px 18px #0002; max-height:60vh; overflow-y:auto; }
+  #sugg[hidden] { display:none; }
+  #sugg li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 10px; cursor:pointer; }
+  #sugg li .ap { color:var(--muted); font-size:12px; text-align:right; }
+  #sugg li:hover, #sugg li[aria-selected="true"] { background:#eef4fb; }
+  #sugg .none { color:var(--muted); cursor:default; }
+  #explore, #handle { display:none; }
+  .side-body { flex:1; min-height:0; overflow-y:auto; padding:0 14px 14px; }
+  .controls { display:flex; gap:6px; margin:2px 0 10px; }
+  .seg { display:flex; flex:1; border:1px solid #c5ccd3; border-radius:6px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:#fff; padding:6px 0; color:var(--muted); cursor:pointer; white-space:nowrap; }
+  .seg button + button { border-left:1px solid #c5ccd3; }
+  .seg button[aria-pressed="true"] { background:var(--ink); color:#fff; font-weight:600; }
+  .btn { border:1px solid #c5ccd3; background:#fff; border-radius:6px; padding:6px 10px; color:var(--ink); cursor:pointer; white-space:nowrap; }
+  .btn:hover { background:#f4f6f8; }
+  .btn.primary { background:var(--teal2); border-color:var(--teal2); color:#fff; }
+  .btn.primary:hover { background:var(--teal); }
+  /* key */
+  .key { border:1px solid #e4e7eb; border-radius:8px; padding:8px 10px; margin-bottom:10px; }
+  .lg-title { font-size:12px; font-weight:600; margin:2px 0; }
+  .lg-title .muted { font-weight:400; }
+  .lg-note { font-size:11px; color:var(--muted); margin:-3px 0 6px; }
+  .sizes { display:flex; align-items:flex-end; gap:14px; margin:2px 0 6px; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .sizes div { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .sizes span { display:block; border-radius:50%; background:#2a78d6b3; border:1px solid #fff; box-shadow:0 0 0 1px #2a78d6; }
+  .scale { display:flex; height:12px; border-radius:3px; overflow:hidden; }
+  .scale span { flex:1; }
+  .ticks { position:relative; height:15px; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; margin-bottom:4px; }
+  .ticks span { position:absolute; top:1px; transform:translateX(-50%); white-space:nowrap; }
+  .lg-lines { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; margin:2px 0; }
+  .lg-lines i { display:inline-block; width:26px; height:0; border-top:3px solid var(--arc); border-radius:2px; }
+  .lg-lines i.gray { border-top-color:#8a96a3; border-top-width:2px; }
+  .lg-lines i.state { border-top:1px solid #7f8c99; }
+  .lg-lines i.metro { height:10px; border:0; background:#dde3ea; border-radius:2px; }
+  /* results */
+  #info h2 { font-size:16px; margin:0; display:flex; align-items:baseline; gap:6px; }
+  #info h2 button { margin-left:auto; border:0; background:none; font-size:20px; line-height:1; cursor:pointer; color:var(--muted); min-width:32px; min-height:32px; }
+  .meta { color:var(--muted); font-size:12px; margin:2px 0 8px; }
+  .pin { font-size:11px; color:var(--muted); font-weight:400; }
+  #list table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  #list th { position:sticky; top:0; background:#fff; font-size:11px; font-weight:600; color:var(--muted); text-align:right; padding:2px 4px; vertical-align:bottom; }
+  #list th:nth-child(2) { text-align:left; }
+  #list td { padding:3px 4px; text-align:right; white-space:nowrap; }
+  #list td:nth-child(2) { text-align:left; white-space:normal; }
+  #list td:first-child, #list th:first-child { color:var(--muted); width:1%; }
+  #list tr.row { cursor:pointer; }
+  #list tr.row:hover td, #list tr.hl td { background:#fdeee7; }
+  #list tr.cut td { border-top:1px dashed #c5ccd3; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:0; }
+  .dot.none { background:#fff; box-shadow:inset 0 0 0 1px #9aa5b1; }
+  /* color by */
+  .cb { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:12.5px; font-weight:600; }
+  .cb select { flex:1; min-width:0; padding:6px 8px; border:1px solid #c5ccd3; border-radius:6px; background:#fff; color:var(--ink); font-weight:400; }
+  .lg-sw { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; margin:3px 0 6px; }
+  /* pair detail */
+  .pd h3 { font-size:15px; margin:0 0 2px; }
+  .pd .big { font-size:13px; margin:6px 0 8px; }
+  .pd .big b { font-size:17px; }
+  .stack { display:flex; gap:2px; height:12px; margin:4px 0 8px; }
+  .stack span { display:block; height:100%; }
+  .stack span:first-child { border-radius:3px 0 0 3px; } .stack span:last-child { border-radius:0 3px 3px 0; }
+  table.air { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px; }
+  table.air th { font-size:11px; font-weight:600; color:var(--muted); text-align:right; padding:2px 4px; vertical-align:bottom; }
+  table.air td { padding:3px 4px; text-align:right; white-space:nowrap; border-top:1px solid #eef0f2; }
+  table.air th:first-child, table.air td:first-child { text-align:left; white-space:normal; }
+  table.air .na { color:var(--muted); }
+  .pd .note { font-size:11px; color:var(--muted); margin-top:6px; }
+  .pd .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .back { border:0; background:none; color:#1d5fa8; padding:0; cursor:pointer; font-size:12.5px; margin:0 0 6px; min-height:28px; }
+  #more { display:none; width:100%; margin-top:8px; }
+  .empty { color:var(--muted); }
+  .foot { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; color:var(--muted); font-size:12px; margin-top:12px; }
+  .foot a, #about a { color:#1d5fa8; }
+  #status { color:var(--muted); font-size:12px; margin-top:6px; }
+  /* map tooltip */
+  #tip { position:fixed; z-index:20; pointer-events:none; background:#fff; border-radius:6px; box-shadow:0 2px 10px #0003;
+         padding:7px 10px; font-size:12.5px; line-height:1.4; max-width:270px; display:none; }
+  .muted { color:var(--muted); }
+  /* heatmap */
+  .heat-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+  .heat-head h2 { font-size:15px; margin:0; }
+  .heat-head .seg { flex:none; }
+  .heat-head .seg button { padding:5px 12px; }
+  .heat-body { display:flex; gap:6px; }
+  .mx-labels { position:relative; flex:none; width:100px; font-size:11px; color:var(--muted); }
+  .mx-labels span { position:absolute; right:0; transform:translateY(-50%); text-align:right; line-height:1.15; }
+  .mx-wrap { position:relative; flex:none; }
+  .mx-wrap canvas { display:block; }
+  #mxo { position:absolute; inset:0; cursor:crosshair; outline:none; }
+  #mxo:focus-visible { box-shadow:0 0 0 3px #16697a66; }
+  .heat-key { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 16px; margin-top:8px; font-size:11px; color:var(--muted); }
+  .heat-key .scale { width:270px; height:10px; }
+  .heat-key .ticks { width:270px; height:13px; margin:0; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:2px; vertical-align:-2px; margin-right:4px; border:1px solid #0001; }
+  #pair { margin-top:10px; background:#fff; border:1px solid #e4e7eb; border-radius:8px; padding:10px 12px; font-size:13px; max-width:620px; min-height:64px; }
+  /* dialog */
+  #about { width:min(680px, calc(100vw - 32px)); max-height:calc(100vh - 48px); padding:0; border:0; border-radius:10px;
+           box-shadow:0 10px 40px #0005; color:var(--ink); }
+  #about::backdrop { background:#1f293366; }
+  #about .head { position:sticky; top:0; display:flex; align-items:center; padding:14px 20px; background:#fff; border-bottom:1px solid #e4e7eb; }
+  #about .head h2 { font-size:17px; margin:0; }
+  #about .head button { margin-left:auto; border:0; background:none; font-size:24px; line-height:1; cursor:pointer; color:var(--muted); min-width:44px; min-height:44px; }
+  #about .content { padding:4px 20px 20px; font-size:14px; line-height:1.55; }
+  #about h3 { font-size:14px; margin:18px 0 4px; }
+  #about p, #about ul { margin:4px 0 8px; }
+  #about ul { padding-left:20px; }
+  .maplibregl-ctrl-attrib { font-size:11px; }
+  .maplibregl-canvas-container.maplibregl-interactive { cursor:var(--grab, grab); }
+  .maplibregl-canvas-container.maplibregl-interactive:active { cursor:var(--grabbing, grabbing); }
+  .nogl { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; max-width:520px; margin:0 auto;
+          padding:24px; font-size:15px; line-height:1.55; }
+  .nogl h2 { font-size:20px; margin:0 0 8px; color:var(--teal); }
+  .nogl p { margin:0 0 10px; }
+  .nogl a { color:#1d5fa8; }
+  /* phones: slim bottom bar, collapsible results sheet */
+  @media (max-width:700px) {
+    .top { gap:8px; padding:0 10px; }
+    .top { min-height:58px; } .top h1 { font-size:13.5px; padding:6px 0 1px; }
+    .top .subtitle { font-size:11px; margin:0 0 6px; }
+    .desk-only { display:none; }
+    .tabs button { padding:6px 10px; min-height:44px; }
+    .view { right:0; bottom:var(--bar); }
+    .side { top:auto; left:0; width:auto; border-left:0; border-radius:14px 14px 0 0; box-shadow:0 -2px 14px #0003; }
+    .side.open { max-height:62vh; }
+    .bar { padding:10px 10px; }
+    .side.has-sel .bar { padding-top:0; }
+    #q { font-size:16px; min-height:44px; }   /* 16px stops iOS zooming in on focus */
+    #qbtn { width:44px; }
+    #sugg { top:auto; bottom:calc(100% + 6px); max-height:50vh; }   /* opens upward from the bottom bar */
+    #sugg li { min-height:44px; }
+    /* arrow at the top of the sheet: slide the results down to see the map, or back up */
+    .side.has-sel #handle { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; border:0;
+                            background:none; color:var(--muted); font-size:12.5px; cursor:pointer; padding:0; }
+    #handle svg { width:22px; height:22px; transition:transform .2s; }
+    .side.open #handle svg { transform:rotate(180deg); }
+    #explore { display:block; min-height:44px; min-width:92px; }
+    .side:not(.open) .side-body { display:none; }
+    .side-body { padding:0 12px 12px; display:flex; flex-direction:column; }
+    .side-body > * { flex-shrink:0; }
+    #cb { order:-3; } #cb select { min-height:44px; font-size:16px; }
+    #controls { order:-2; }                     /* Top 10 / 25 / All 99 first, */
+    #info { order:-1; margin-bottom:12px; }   /* then destinations, then the key */
+    .seg button, .btn { min-height:44px; }
+    #list tr.row td { height:44px; }
+    #list tr.extra { display:none; }
+    #list.all tr.extra { display:table-row; }
+    #more { display:block; min-height:44px; }
+    #heat { padding:10px 8px; }
+    .mx-labels { width:56px; font-size:10px; }
+    .heat-key .scale, .heat-key .ticks { width:240px; }
+    .maplibregl-ctrl-top-right { display:none; }
+  }
+  @media (max-width:360px) { .top h1 { font-size:12.5px; } .tabs button { padding:6px 8px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 id="title">Airline market share and average fares between the 100 busiest U.S. city markets · July 2025–June 2026</h1>
+    <div class="subtitle">Airline that sold each domestic ticket · one-way fares excl. tax</div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button role="tab" id="tab-map" aria-selected="true" aria-controls="map">Map</button>
+    <button role="tab" id="tab-heat" aria-selected="false" aria-controls="heat">Heatmap</button>
+  </div>
+</header>
+
+<div class="view">
+  <div id="map" role="tabpanel" aria-labelledby="tab-map"></div>
+  <div id="heat" role="tabpanel" aria-labelledby="tab-heat" hidden>
+    <div class="heat-head">
+      <h2 id="heat-title">Average fare between every pair of the 100 markets</h2>
+      <div class="seg" role="group" aria-label="Order">
+        <button data-order="region" aria-pressed="true">Region</button><button data-order="rank" aria-pressed="false">Rank</button>
+      </div>
+    </div>
+    <div class="heat-body">
+      <div class="mx-labels" id="mx-labels"></div>
+      <div class="mx-wrap"><canvas id="mxc" aria-hidden="true"></canvas>
+        <canvas id="mxo" tabindex="0" role="img" aria-label="Heatmap of airline share and average fare between the 100 markets. Use the arrow keys to move between pairs and Enter to show a pair on the map."></canvas></div>
+    </div>
+    <div class="heat-key">
+      <div id="mx-key"></div>
+      <span><span class="sw" id="sw-zero"></span>No sampled journeys</span>
+      <span><span class="sw" id="sw-diag"></span>Same market</span>
+      <span>Rows and columns are markets; the grid is symmetric.</span>
+    </div>
+    <div id="pair" aria-live="polite"></div>
+  </div>
+</div>
+
+<aside class="side" id="side" aria-label="Search and results">
+  <button id="handle" aria-expanded="true" aria-controls="side-body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="handle-text"></span></button>
+  <div class="bar">
+    <div class="combo">
+      <input id="q" placeholder="City or airport code, e.g. DCA" autocomplete="off" role="combobox" aria-autocomplete="list"
+             aria-expanded="false" aria-controls="sugg" aria-label="Find a city market or airport">
+      <button id="qbtn" aria-label="Show all city markets" aria-expanded="false" aria-controls="sugg">▾</button>
+      <ul id="sugg" role="listbox" aria-label="City markets" hidden></ul>
+    </div>
+    <button class="btn primary" id="explore" aria-expanded="false" aria-controls="side-body">Explore</button>
+  </div>
+  <div class="side-body" id="side-body">
+    <label class="cb" id="cb">Color by <select id="colorby"></select></label>
+    <div class="controls" id="controls">
+      <div class="seg" role="group" aria-label="Number of connections drawn">
+        <button data-n="10" aria-pressed="true">Top 10</button><button data-n="25" aria-pressed="false">Top 25</button><button data-n="99" aria-pressed="false">All 99</button>
+      </div>
+      <button class="btn" id="reset">Reset</button>
+    </div>
+    <div class="key" id="legend"></div>
+    <div id="info"></div>
+    <div class="foot"><a href="#" id="about-open">Methodology &amp; sources</a> <span><a href="data/airline_fares_shares_2025-07_to_2026-06.xlsx" download>Download data (Excel)</a> · <a href="data/airline_fares_shares_2025-07_to_2026-06.csv" download>CSV</a></span></div>
+    <div id="status">Loading data…</div>
+  </div>
+</aside>
+<div id="tip"></div>
+
+<dialog id="about">
+  <div class="head"><h2>Methodology &amp; sources</h2><button id="about-close" aria-label="Close">×</button></div>
+  <div class="content">
+    <p>Map shows which airlines carry passengers between the 100 busiest U.S. domestic air city markets (4,950 pairs in all) and average fare on each pair. The matrix view shows the same 4,950 pairs as a grid. Journeys, markets, and map areas are the same as in the top 100 city-pairs table and connections map.</p>
+    <ul>
+      <li>Each BTS DB1C Market record is one passenger origin–destination journey within BTS market boundaries. A New York–Atlanta–Orlando connection counts only between New York and Orlando, and so forth.</li>
+      <li>Both directions are combined. A round trip counts once in each direction.</li>
+      <li>DB1C is a 40% ticket sample; each sampled record is multiplied by 2.5. The 12 monthly files for reporting months July 2025–June 2026 are summed.</li>
+      <li>Trips that start and end in the same city market are excluded. Domestic includes Alaska, Hawaii, and U.S. territories; trips on international tickets are not included in the data set.</li>
+    </ul>
+    <ul>
+      <li>A city market’s total is the sum of its journeys with every other market (all 1,000+ markets, not just the top 100). The 100 largest totals are mapped.</li>
+      <li>Pairs among these 100 markets account for 88% of all domestic journeys. A few pairs (183) have no sampled journeys and show as blank.</li>
+      <li>“With stops” is the share of the pair’s journeys with a change of flight (two or more flight coupons).</li>
+    </ul>
+    <h3>Airlines</h3>
+    <ul>
+      <li>Airline is the marketing carrier on the ticket (DB1C MktCarrier), not necessarily the airline operating the flight. Regional flights sold as American Eagle, Delta Connection, United Express, etc. count under the mainline airline.</li>
+      <li>Share is the airline’s share of all journeys on the pair. Shares use all journeys, including award tickets, so pair totals match the table and connections map.</li>
+      <li>“Multiple airlines” is a journey ticketed with more than one marketing carrier. “Not reported” is a record with no marketing carrier. These all have $0 fares and are concentrated in short pairs such as Los Angeles–San Diego and New York–Philadelphia. Neither one counts as top airline.</li>
+      <li>Airlines with under 100,000 journeys among these pairs (e.g., Cape Air, Southern Airways Express) are grouped as “Other airlines.” In pair tables, airlines under 1% of the pair are combined into one row.</li>
+      <li>Top airline is the airline with the most journeys on the pair. American, Delta, United, and Southwest have their own colors; all other airlines are gray.</li>
+    </ul>
+    <h3>Fares</h3>
+    <ul>
+      <li>Average fare is the passenger-weighted mean DB1C market fare (MktAmount), the one-way fare for the journey, excluding taxes and fees. Average tax (MktTax) is shown separately.</li>
+      <li>Award and fee-only tickets are left out of fares: amounts under $10 (including $0 and negatives), exactly $11.20, and $15.30–$15.48. Fares of $16–$24 are kept (real ultra-low-cost fares). Amounts over $10,000 one-way are dropped as errors (55 records). Close-in first-class fares of several thousand dollars are kept. Dropped tickets still count in journeys and shares.</li>
+      <li>Fare shown only when at least 100 sampled records remain after these drops, for the pair or for the airline on the pair. With 100 records, margin of error is roughly ±15–20% of the fare.</li>
+      <li>Fares are in current dollars, averaged over the 12 months.</li>
+    </ul>
+    <h3>Map</h3>
+    <p>Circles sit at each market’s airports (weighted by traffic). If no market is selected, circle area is based on the market’s total journeys. If a market is selected, circle area is based on the number of journeys with that market, scaled such that its largest connection is the biggest circle.</p>
+    <p>Color shows the measure picked under “Color by”: average fare, top airline, top airline’s share, or one airline’s share. With no market selected, color is for each market’s journeys with the other 99 combined.</p>
+    <p>Lines curve between markets; width shows journeys, tapering from the selected market toward the other end. When nothing is selected, lines show the 25 busiest pairs.</p>
+    <p>The matrix groups markets by Census region of their main airport (Alaska and Hawaii, and Puerto Rico and the U.S. Virgin Islands, are shown separately), or orders them by rank.</p>
+    <ul>
+      <li>Airports are grouped using BTS city markets, as in the table (e.g., New York City = JFK, EWR, LGA, HPN, ISP, SWF; Los Angeles = LAX, SNA, BUR, ONT, LGB). Orlando Sanford (SFB) and West Palm Beach (PBI) are separate BTS markets.</li>
+      <li>Shaded areas are the Census Bureau’s 2025 core-based statistical areas (CBSAs; metropolitan and micropolitan areas) that contain each market’s airports, excluding airports with under 0.25% of a market’s journeys.</li>
+      <li>Where two markets have airports in the same CBSA, the CBSA is split by county: a county with an airport goes to that airport’s market, and the rest go to the larger market. This affects three CBSAs: Miami (Palm Beach County → West Palm Beach), Orlando (Seminole County → Sanford), and Riverside–San Bernardino (San Bernardino County → Los Angeles via ONT; Riverside County → Palm Springs).</li>
+      <li>St. Thomas is in no CBSA and is drawn as St. Thomas Island.</li>
+    </ul>
+    <h3>Sources</h3>
+    <ul>
+      <li><a href="https://www.bts.gov/topics/airlines-and-airports/origin-and-destination-survey-data-market" target="_blank" rel="noopener">BTS DB1C Market data</a> and <a href="https://www.bts.gov/sites/bts.dot.gov/files/DB1C_Description_for_Market.pdf" target="_blank" rel="noopener">record description</a></li>
+      <li>Top 100 city-pairs table and connections map: <a href="https://ryanradia.github.io/airline-city-pairs/" target="_blank" rel="noopener">ryanradia.github.io/airline-city-pairs</a></li>
+      <li>CBSA and county boundaries: U.S. Census Bureau, 2025 cartographic boundary files (cb_2025_us_cbsa_500k, cb_2025_us_county_500k)</li>
+      <li>Airport locations: BTS National Transportation Atlas Database, Aviation Facilities; FAA airport reference points for PBI and AZA</li>
+      <li>Basemap: state and territory boundaries from <a href="https://github.com/topojson/us-atlas" target="_blank" rel="noopener">U.S. Atlas</a> (derived from U.S. Census Bureau cartographic boundaries) and other countries from <a href="https://github.com/topojson/world-atlas" target="_blank" rel="noopener">World Atlas</a> (derived from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>), rendered with <a href="https://maplibre.org" target="_blank" rel="noopener">MapLibre GL JS</a>. Labels use Noto Sans (SIL Open Font License).</li>
+    </ul>
+  </div>
+</dialog>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script>
+// ---------- constants
+const RAMP = ['#7fb6f2', '#3d8fe8', '#1f66c4', '#124a91', '#0a2f63'];   // one-hue ordinal ramp (fare, shares)
+const AIR = { AA:'#257de0', DL:'#ec4647', UA:'#00b894', WN:'#f2a600' }, AIR_OTHER = '#8a96a3';   // top airline (validated set)
+const NA = '#c9cfd6';                       // fare not shown (under 100 records)
+const NO_LEAD = new Set(['--', '99', 'OT']);
+const MODES = {
+  fare:     { cuts:[225, 275, 325, 400], tick:c => '$' + c, label:'Average fare', heat:'Average fare' },
+  top:      { label:'Top airline', heat:'Top airline' },
+  topshare: { cuts:[0.4, 0.5, 0.65, 0.8], tick:c => c * 100 + '%', label:"Top airline's share", heat:"Top airline's share" },
+  share:    { cuts:[0.1, 0.25, 0.5, 0.75], tick:c => c * 100 + '%' },
+};
+const MX_ZERO = '#ffffff', MX_DIAG = '#7b8794';
+const SEL = '#26313b', ARC = '#eb6834', ARC_LIGHT = '#f7c2a9', GRAY_LINE = '#8a96a3', BUBBLE = '#2a78d6';
+const WATER = '#dcebf5', LAND = '#f1efe9', US_LAND = '#fbfaf6', STATE_LINE = '#7f8c99', COUNTRY_LINE = '#b9c0c7';
+const AREA = '#dde3ea', AREA_PARTNER = '#fbe0d3', AREA_SEL = '#b8c1cb';
+const R_MAX = 26, R_MAX_SEL = 24;
+const HOVER_DELAY = 150, LEAVE_DELAY = 300, DRAW_MS = 420, MOBILE_ROWS = 10;
+const HOME = [[-125, 24.5], [-66.5, 49.5]];
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const short = n => n >= 1e6 ? +(n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
+const pct = r => (r * 100).toFixed(1) + '%';
+const pct0 = r => r < 0.01 && r > 0 ? '<1%' : Math.round(r * 100) + '%';
+const usd = v => v == null ? '–' : '$' + Math.round(v).toLocaleString('en-US');
+const $ = id => document.getElementById(id);
+const phone = () => window.matchMedia('(max-width:700px)').matches;
+const zoomFactor = z => z <= 2 ? 0.7 : z <= 4 ? 0.7 + 0.15 * (z - 2) : z <= 7 ? 1 + 0.2 * (z - 4) : 1.6;
+const binOf = (v, cuts) => cuts.filter(c => v >= c).length;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + hex(a).map((x, k) => Math.round(x + (hex(b)[k] - x) * t).toString(16).padStart(2, '0')).join('');
+function nice(v) { const p = 10 ** Math.floor(Math.log10(v)); return [5, 2, 1].map(m => m * p).find(x => x <= v); }
+
+function unpack(g) {
+  return g.map(poly => poly.map(r => {
+    const out = []; let x = 0, y = 0;
+    for (let j = 0; j < r.length; j += 2) { x += r[j]; y += r[j + 1]; out.push([x / 1e4, y / 1e4]); }
+    return out;
+  }));
+}
+// curved line in Web Mercator space: a quadratic Bezier bent to the left of the a -> b direction
+const merc = ([lng, lat]) => [lng, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI];
+const unmerc = ([x, y]) => [x, (2 * Math.atan(Math.exp(y * Math.PI / 180)) - Math.PI / 2) * 180 / Math.PI];
+function curve(a, b, steps = 32, bend = 0.2) {
+  const p = merc(a), q = merc(b), dx = q[0] - p[0], dy = q[1] - p[1];
+  const c = [(p[0] + q[0]) / 2 - dy * bend, (p[1] + q[1]) / 2 + dx * bend];
+  const out = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    out.push(unmerc([u * u * p[0] + 2 * u * t * c[0] + t * t * q[0], u * u * p[1] + 2 * u * t * c[1] + t * t * q[1]]));
+  }
+  return out;
+}
+
+// ---------- map (own basemap: water, Natural Earth countries, U.S. Atlas states; no tile server)
+// pointer over a city: white hand with a dark outline, the same in every browser and OS (falls back to the standard hand)
+// map cursors: white hands with a dark outline and a thin white rim, the same in every browser and OS
+// (each falls back to the browser's own cursor). HAND = over a city; GRAB / GRABBING = elsewhere on the map / while dragging.
+function cursorUrl(outline, seps, hot, fallback) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#ffffff" stroke="#ffffff" stroke-width="3.6" d="${outline}"/>
+    <path fill="#ffffff" stroke="#1f2933" stroke-width="1.6" d="${outline}"/>
+    <path fill="none" stroke="#1f2933" stroke-width="1.4" d="${seps}"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hot}, ${fallback}`;
+}
+const HAND = cursorUrl('M8.5 4.25a2.25 2.25 0 0 1 4.5 0V13v-1a2.25 2.25 0 0 1 4.5 0v1.5v-.5a2.25 2.25 0 0 1 4.5 0v1.5a2 2 0 0 1 4 0V21c0 4.5-2.8 8-7.5 8h-3c-2.7 0-4-1.2-5.3-3l-6.6-6.4a1.8 1.8 0 0 1 2.7-2.4l2.5 2.3z',
+  'M13 13v3.5M17.5 13.5v3M22 14.5v2.5', '11 2', 'pointer');
+const GRAB = cursorUrl('M9 17V8a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v3a2 2 0 0 1 4 0v11c0 4.5-2.8 8-7.5 8h-2.5c-2.7 0-4-1.2-5.3-3l-4.4-5.5a1.9 1.9 0 0 1 2.9-2.5L9 19.5z',
+  'M13 8v7M17 7v8M21 10v6', '16 16', 'grab');
+const GRABBING = cursorUrl('M8 14a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0v7c0 4.5-2.8 8-7.5 8h-2.5c-2.7 0-4-1.2-5.3-3l-4.4-5.5a1.9 1.9 0 0 1 2.9-2.5L8 18.5z',
+  'M12 14v3M16 14v3M20 14v3', '16 16', 'grabbing');
+document.documentElement.style.setProperty('--grab', GRAB);
+document.documentElement.style.setProperty('--grabbing', GRABBING);
+
+// phones: keep the map on North America, Hawaii, and the Caribbean so it can't be zoomed or dragged off into empty space
+const WIDE_BOUNDS = [[-250, -60], [10, 82]], PHONE_BOUNDS = [[-185, -5], [-40, 82]];
+const hasWebGL = (() => { try { const c = document.createElement('canvas');
+  return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
+let map = null;
+if (hasWebGL) try { map = new maplibregl.Map({
+  container:'map',
+  style:{ version:8, glyphs:new URL('fonts/{fontstack}/{range}.pbf', location.href).href.replace(/%7B/g, '{').replace(/%7D/g, '}'),
+          sources:{}, layers:[{ id:'water', type:'background', paint:{ 'background-color':WATER } }] },
+  bounds:HOME, fitBoundsOptions:{ padding:homePadding() },
+  maxBounds:phone() ? PHONE_BOUNDS : WIDE_BOUNDS,
+  minZoom:1.5, maxZoom:10,
+  dragRotate:false, pitchWithRotate:false,
+  attributionControl:{ compact:true, customAttribution:'BTS DB1C · Census · U.S. Atlas · Natural Earth · <a href="https://maplibre.org">MapLibre</a>' },
+}); } catch (e) { map = null; }
+if (map) {
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass:false }), 'top-right');
+  let wasPhone = phone();
+  window.addEventListener('resize', () => { if (phone() !== wasPhone) { wasPhone = phone(); map.setMaxBounds(wasPhone ? PHONE_BOUNDS : WIDE_BOUNDS); } });
+} else {
+  document.querySelector('.view').innerHTML = `<div class="nogl" role="alert"><h2>This map needs WebGL</h2>
+    <p>WebGL is turned off or unavailable in this browser, so the map and heatmap can't be drawn.</p>
+    <p>To see them, turn on hardware acceleration (or WebGL) in your browser's settings, or open the page in another current browser such as Chrome, Edge, Firefox, or Safari.</p>
+    <p>You can still ${document.querySelector('.foot span').innerHTML.replace('Download data', 'download the data')}.</p></div>`;
+  $('status').textContent = 'The map needs WebGL, which is off or unavailable in this browser.';
+  $('status').style.color = '#b42318';
+  $('controls').style.display = 'none';
+  $('legend').style.display = 'none';
+}
+
+function sheetHeight() { return phone() ? $('side').getBoundingClientRect().height - $('side').querySelector('.bar').offsetHeight : 0; }
+function mapPadding() { return { top:40, left:40, right:40, bottom:40 + sheetHeight() }; }
+function homePadding() { return phone() ? { top:12, bottom:12, left:8, right:8 } : { top:24, bottom:24, left:24, right:24 }; }
+
+const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(`Could not load ${u} (HTTP ${r.status}).`); return r.json(); });
+const data = Promise.all(['markets.json', 'fares.json', 'geo/countries-50m.json', 'geo/states-10m.json'].map(getJSON));
+data.catch(err => { $('status').textContent = err.message + (location.protocol === 'file:' ? ' Open the page through a web server, not from disk.' : ''); $('status').style.color = '#b42318'; });
+
+if (map) map.on('load', async () => {
+  const [D, F, world, us] = await data;
+  const M = D.markets, N = M.length;
+  const [p0, p1] = D.period.split('_to_').map(s => s.split('-'));
+  const month = ([y, m]) => new Date(+y, +m - 1).toLocaleString('en-US', { month:'long' }) + ' ' + y;
+  $('title').textContent = `Airline market share and average fares between the 100 busiest U.S. city markets · ${month(p0)}–${month(p1)}`;
+
+  const J = new Float64Array(N * N), C = new Float64Array(N * N);
+  D.pairs.forEach(([i, j, t, c]) => { J[i * N + j] = J[j * N + i] = t; C[i * N + j] = C[j * N + i] = c; });
+
+  // ---------- airlines and fares (fares.json rows line up with markets.json pairs)
+  const CODES = F.carriers.map(c => c[0]), CNAME = F.carriers.map(c => c[1]), NC = CODES.length, MIN_REC = F.min_records;
+  const shortName = k => CODES[k] === 'OT' ? 'Other' : CODES[k] === '--' ? 'Not reported' : CODES[k] === '99' ? 'Multiple' : CNAME[k];
+  const airColor = k => AIR[CODES[k]] || AIR_OTHER;
+  const PF = new Array(N * N).fill(null);   // pair -> { fare, tax, recs, rows:[{k, pax, share, conn, fare, tax, recs}], lead }
+  const MC = M.map(() => new Float64Array(NC)), MT = new Float64Array(N);   // market -> journeys by airline with the other 99
+  F.pairs.forEach(([i, j, fare, tax, recs, rows], n) => {
+    if (D.pairs[n][0] !== i || D.pairs[n][1] !== j) throw new Error('fares.json does not line up with markets.json');
+    const tot = rows.reduce((s, r) => s + r[1], 0);
+    const R = rows.map(([k, pax, conn, f, t, rc]) => ({ k, pax, share:pax / tot, conn, fare:f, tax:t, recs:rc }));
+    const lead = R.find(r => !NO_LEAD.has(CODES[r.k]));
+    PF[i * N + j] = PF[j * N + i] = { fare, tax, recs, rows:R, lead };
+    for (const m of [i, j]) { MT[m] += tot; R.forEach(r => MC[m][r.k] += r.pax); }
+  });
+  const ML = M.map((_, m) => { let b = -1; MC[m].forEach((v, k) => { if (!NO_LEAD.has(CODES[k]) && (b < 0 || v > MC[m][b])) b = k; }); return b; });
+  // value of the current "Color by" measure for a pair (a, b) or, with b === null, for market a with the other 99
+  function measure(a, b) {
+    const md = S.mode;
+    if (b === null) {
+      if (md === 'fare') return F.markets[a][0];
+      if (md === 'top') return ML[a];
+      if (md === 'topshare') return MC[a][ML[a]] / MT[a];
+      return MC[a][S.air] / MT[a];
+    }
+    const p = PF[a * N + b];
+    if (!p) return null;
+    if (md === 'fare') return p.fare;
+    if (md === 'top') return p.lead ? p.lead.k : null;
+    if (md === 'topshare') return p.lead ? p.lead.share : null;
+    const r = p.rows.find(r => r.k === S.air); return r ? r.share : 0;
+  }
+  function colorOf(v) {   // null -> no value; share mode 0 -> airline not on the pair
+    if (v == null) return NA;
+    if (S.mode === 'top') return airColor(v);
+    if (S.mode === 'share' && v === 0) return null;
+    return RAMP[binOf(v, MODES[S.mode].cuts)];
+  }
+  const modeName = () => S.mode === 'share' ? `${CNAME[S.air]}'s share` : MODES[S.mode].label;
+  function measureText(a, b) {   // short text for tooltips
+    const v = measure(a, b);
+    if (S.mode === 'fare') return v == null ? `Average fare not shown (under ${MIN_REC} records)` : `Average fare ${usd(v)}`;
+    if (S.mode === 'top' || S.mode === 'topshare') {
+      const k = b === null ? ML[a] : PF[a * N + b]?.lead?.k;
+      if (k == null || k < 0) return '';
+      return `Top airline ${shortName(k)}, ${pct0(b === null ? MC[a][k] / MT[a] : PF[a * N + b].lead.share)}`;
+    }
+    return `${CNAME[S.air]} ${v ? pct0(v) : 'not on this pair'}`;
+  }
+  const P = M.map((_, i) => [...Array(N).keys()].filter(j => j !== i).sort((a, b) => J[i * N + b] - J[i * N + a] || a - b));
+  const rankIn = M.map((_, i) => { const r = new Int16Array(N); P[i].forEach((j, k) => r[j] = k + 1); return r; });
+  const maxTotal = Math.max(...M.map(m => m.total));
+  const top25 = D.pairs.slice().sort((a, b) => b[2] - a[2]).slice(0, 25);
+  const S = { sel:null, pinned:false, hp:null, pair:null, n:10, all:false, mode:'fare', air:CODES.indexOf('WN') };
+  const hl = () => S.hp !== null ? S.hp : S.pair;   // highlighted partner: pointer over it, or its airline table open
+  const drawn = () => S.sel === null ? [] : P[S.sel].slice(0, S.n).filter(j => J[S.sel * N + j] > 0);
+
+  // ---------- basemap and data layers
+  const fc = f => ({ type:'FeatureCollection', features:f });
+  const countries = topojson.feature(world, world.objects.countries);
+  countries.features = countries.features.filter(f => f.properties.name !== 'United States of America');
+  map.addSource('countries', { type:'geojson', data:countries });
+  map.addSource('states', { type:'geojson', data:topojson.feature(us, us.objects.states) });
+  map.addSource('state-lines', { type:'geojson', data:topojson.mesh(us, us.objects.states, (a, b) => a !== b) });
+  map.addSource('mkts', { type:'geojson', data:fc(M.map((m, i) => ({ type:'Feature', id:i, properties:{ i },
+    geometry:{ type:'MultiPolygon', coordinates:unpack(m.g) } }))) });
+  map.addSource('pts', { type:'geojson', data:fc([]) });
+  map.addSource('arcs', { type:'geojson', data:fc([]) });
+
+  map.addLayer({ id:'land', type:'fill', source:'countries', paint:{ 'fill-color':LAND } });
+  map.addLayer({ id:'country-line', type:'line', source:'countries', paint:{ 'line-color':COUNTRY_LINE, 'line-width':0.6 } });
+  map.addLayer({ id:'us-land', type:'fill', source:'states', paint:{ 'fill-color':US_LAND } });
+  map.addLayer({ id:'us-coast', type:'line', source:'states', paint:{ 'line-color':'#a9b8c6', 'line-width':0.6 } });
+  const role = ['coalesce', ['feature-state', 'role'], 0];
+  map.addLayer({ id:'area', type:'fill', source:'mkts', paint:{ 'fill-color':['match', role, 2, AREA_SEL, 1, AREA_PARTNER, AREA], 'fill-opacity':0.85 } });
+  map.addLayer({ id:'state-line', type:'line', source:'state-lines', layout:{ 'line-join':'round' },
+    paint:{ 'line-color':STATE_LINE, 'line-width':['interpolate', ['linear'], ['zoom'], 3, 0.6, 7, 1.3] } });
+  map.addLayer({ id:'area-hover', type:'line', source:'mkts',
+    paint:{ 'line-color':SEL, 'line-width':1.6, 'line-opacity':['case', ['boolean', ['feature-state', 'hover'], false], 0.9, 0] } });
+  map.addLayer({ id:'arc-casing', type:'line', source:'arcs', layout:{ 'line-cap':'round', 'line-join':'round' },
+    paint:{ 'line-color':'#ffffff', 'line-width':['+', ['get', 'w'], 2] } });
+  map.addLayer({ id:'arc', type:'line', source:'arcs', layout:{ 'line-cap':'round', 'line-join':'round', 'line-sort-key':['get', 'z'] },
+    paint:{ 'line-color':['get', 'c'], 'line-width':['get', 'w'] } });
+  const radius = ['interpolate', ['linear'], ['zoom'], 2, ['*', ['get', 'r'], 0.7], 4, ['get', 'r'], 7, ['*', ['get', 'r'], 1.6]];
+  map.addLayer({ id:'bubble', type:'circle', source:'pts', layout:{ 'circle-sort-key':['get', 'sk'] },
+    paint:{ 'circle-radius':radius, 'circle-color':['get', 'c'], 'circle-opacity':['case', ['get', 'z'], 0, ['get', 'sel'], 1, 0.82],
+            'circle-stroke-color':['case', ['get', 'z'], '#9aa5b1', '#ffffff'], 'circle-stroke-width':['case', ['get', 'sel'], 2, 1] } });
+  const labelLayout = { 'text-field':['get', 'name'], 'text-font':['NotoSansBold'], 'text-size':['interpolate', ['linear'], ['zoom'], 3, 10.5, 7, 13],
+    'text-variable-anchor':['top', 'bottom', 'left', 'right'], 'text-radial-offset':['+', 0.4, ['/', ['get', 'r'], 11]],
+    'text-max-width':9, 'symbol-sort-key':['get', 'lk'], 'text-padding':2 };
+  const labelPaint = { 'text-color':SEL, 'text-halo-color':'#fff', 'text-halo-width':1.6 };
+  map.addLayer({ id:'label-key', type:'symbol', source:'pts', maxzoom:5.5, filter:['get', 'key'], layout:labelLayout, paint:labelPaint });
+  map.addLayer({ id:'label-all', type:'symbol', source:'pts', minzoom:5.5, layout:labelLayout, paint:labelPaint });
+
+  // ---------- circles
+  function drawPoints() {
+    const i = S.sel, d = new Set(drawn());
+    const maxv = i === null ? 1 : J[i * N + P[i][0]] || 1;
+    map.getSource('pts').setData(fc(M.map((m, j) => {
+      let r, c, z = false, sel = false;
+      if (i === null) { r = Math.max(3, R_MAX * Math.sqrt(m.total / maxTotal)); c = colorOf(measure(j, null)); }
+      else if (j === i) { r = 7; c = SEL; sel = true; }
+      else {
+        const v = J[i * N + j];
+        if (v > 0) { r = Math.max(2.5, R_MAX_SEL * Math.sqrt(v / maxv)); c = colorOf(measure(i, j)); }
+        else { r = 2; c = '#ffffff'; z = true; }
+      }
+      if (c === null) { c = '#ffffff'; z = true; }   // airline not on this pair: hollow circle
+      const key = i === null ? m.rank <= 25 : (j === i || d.has(j) || m.rank <= 12);
+      return { type:'Feature', properties:{ i:j, name:m.name, r, c, z, sel, sk:sel ? 1e9 : -r, lk:sel ? -1 : d.has(j) ? rankIn[i][j] : 100 + m.rank, key },
+        geometry:{ type:'Point', coordinates:[m.lng, m.lat] } };
+    })));
+  }
+
+  // ---------- lines: curved, tapered (short segments), animated in
+  const K = 8, STEPS = 32, cache = new Map();
+  const geom = (a, b) => { const k = a * N + b; if (!cache.has(k)) cache.set(k, curve([M[a].lng, M[a].lat], [M[b].lng, M[b].lat], STEPS)); return cache.get(k); };
+  let anim = null;
+  function arcFeatures(progress) {
+    const feats = [];
+    if (S.sel === null) {
+      const max = top25[0][2];
+      top25.slice().reverse().forEach(([a, b, t], k) => {
+        const end = Math.max(2, Math.ceil(progress * STEPS) + 1);
+        feats.push({ type:'Feature', properties:{ w:1 + 4 * Math.sqrt(t / max), c:colorOf(measure(a, b)) || NA, z:k }, geometry:{ type:'LineString', coordinates:geom(a, b).slice(0, end) } });
+      });
+      return feats;
+    }
+    const i = S.sel, list = drawn(), h = hl();
+    if (h !== null && h !== i && !list.includes(h) && J[i * N + h] > 0) list.push(h);
+    const max = J[i * N + P[i][0]] || 1;
+    list.sort((a, b) => J[i * N + a] - J[i * N + b]).forEach((j, z) => {
+      const t = J[i * N + j], s = Math.sqrt(t / max), w = 1.5 + 8.5 * s, pts = geom(i, j);
+      const c = j === h ? SEL : colorOf(measure(i, j)) || NA;
+      const shown = progress * STEPS, per = STEPS / K;
+      for (let k = 0; k < K; k++) {
+        const a = k * per; if (a >= shown) break;
+        const b = Math.min((k + 1) * per, Math.ceil(shown));
+        feats.push({ type:'Feature', properties:{ w:w * (1 - 0.65 * k / (K - 1)), c, z:j === h ? 1e6 : z * K + k },
+          geometry:{ type:'LineString', coordinates:pts.slice(a, b + 1) } });
+      }
+    });
+    return feats;
+  }
+  function drawArcs(animate) {
+    if (anim) cancelAnimationFrame(anim), anim = null;
+    if (!animate) { map.getSource('arcs').setData(fc(arcFeatures(1))); return; }
+    const t0 = performance.now();
+    const frame = now => {
+      const p = Math.min(1, (now - t0) / DRAW_MS), e = 1 - (1 - p) ** 3;
+      map.getSource('arcs').setData(fc(arcFeatures(e)));
+      anim = p < 1 ? requestAnimationFrame(frame) : null;
+    };
+    anim = requestAnimationFrame(frame);
+  }
+  let roles = new Array(N).fill(0);
+  function drawAreas() {
+    const d = new Set(drawn());
+    M.forEach((_, j) => {
+      const r = j === S.sel ? 2 : d.has(j) ? 1 : 0;
+      if (r !== roles[j]) { map.setFeatureState({ source:'mkts', id:j }, { role:r }); roles[j] = r; }
+    });
+  }
+
+  // ---------- key
+  function legend() {
+    const z = zoomFactor(map.getZoom()), i = S.sel;
+    const circle = (v, max, R) => Math.max(2, R * Math.sqrt(v / max) * z);
+    const base = `<div class="lg-lines"><i class="state"></i>State and territory lines <i class="metro" style="margin-left:8px"></i>Metro areas (CBSAs)</div>`;
+    const sw = '<span style="background:#8a96a3b3;box-shadow:0 0 0 1px #8a96a3"></span>';
+    const colorKey = `<div class="lg-title">Color: ${modeName().toLowerCase().replace(/^./, s => s.toUpperCase())}${i === null ? ' <span class="muted">(journeys with the other 99)</span>' : ' on each pair'}</div>${colorScale()}`;
+    if (i === null) {
+      const vals = [nice(maxTotal), nice(maxTotal / 5), nice(maxTotal / 25)];
+      $('legend').innerHTML = `<div class="lg-title">Circle area: total journeys <span class="muted">(with all domestic markets)</span></div>
+        <div class="sizes">${vals.map(v => { const r = circle(v, maxTotal, R_MAX); return `<div>${sw.replace('style="', `style="width:${2 * r}px;height:${2 * r}px;`)}${short(v)}</div>`; }).join('')}</div>
+        ${colorKey}<div class="lg-lines"><i class="gray"></i>The 25 busiest pairs, same colors</div>${base}`;
+      return;
+    }
+    const max = J[i * N + P[i][0]] || 1, vals = [nice(max), nice(max / 5), nice(max / 25)];
+    $('legend').innerHTML = `<div class="lg-title">Circle area: journeys with ${M[i].name}</div>
+      <div class="sizes">${vals.map(v => { const r = circle(v, max, R_MAX_SEL); return `<div>${sw.replace('style="', `style="width:${2 * r}px;height:${2 * r}px;`)}${short(v)}</div>`; }).join('')}</div>
+      <div class="lg-note desk-only">Sizes rescale for each selected city</div>
+      ${colorKey}<div class="lg-lines"><i class="gray"></i>${S.n === 99 ? 'All 99' : 'Top ' + S.n} connections; width shows journeys</div>${base}`;
+  }
+  // color key for the current mode (sidebar and heatmap)
+  function colorScale() {
+    if (S.mode === 'top') return `<div class="lg-sw">${['AA', 'DL', 'UA', 'WN'].map(c => `<span><span class="sw" style="background:${AIR[c]}"></span>${CNAME[CODES.indexOf(c)]}</span>`).join('')}
+      <span><span class="sw" style="background:${AIR_OTHER}"></span>Other airline</span></div>`;
+    const md = MODES[S.mode];
+    const extra = S.mode === 'fare' ? `<span><span class="sw" style="background:${NA}"></span>Under ${MIN_REC} fare records</span>`
+      : S.mode === 'share' ? `<span><span class="sw" style="background:#fff;border-color:#9aa5b1"></span>Doesn't sell this pair</span>` : '';
+    return `<div class="scale">${RAMP.map(c => `<span style="background:${c}"></span>`).join('')}</div>
+      <div class="ticks">${md.cuts.map((c, k) => `<span style="left:${(k + 1) / RAMP.length * 100}%">${md.tick(c)}</span>`).join('')}</div>
+      ${extra ? `<div class="lg-sw">${extra}</div>` : ''}`;
+  }
+  map.on('zoomend', legend);
+
+  // ---------- results
+  function renderInfo() {
+    const i = S.sel;
+    if (i === null) {
+      $('info').innerHTML = `<div class="empty">${phone() ? 'Tap a city' : 'Rest the pointer on a city'}, or search by name or airport code, to see its connections with the other 99 markets.${phone() ? '' : ' Click to keep it selected.'}</div>`;
+      return;
+    }
+    const m = M[i], ps = P[i];
+    const head = `<h2>${m.name} <span class="pin">${S.pinned ? 'selected' : ''}</span>
+        ${S.pinned ? '<button id="clear" aria-label="Clear selection">×</button>' : ''}</h2>`;
+    if (S.pair !== null) {
+      $('info').innerHTML = `${head}<button class="back" id="back">← All ${m.name} destinations</button>${pairDetail(i, S.pair)}
+        <div class="acts"><button class="btn" id="switch">Select ${M[S.pair].name} instead</button></div>`;
+      $('back').addEventListener('click', () => openPair(null));
+      $('switch').addEventListener('click', () => select(S.pair, { pin:true, fly:true }));
+    } else {
+      const share = S.mode === 'share';
+      const lastHead = share ? `${CNAME[S.air]}<br>share` : 'Top airline';
+      const last = j => { const p = PF[i * N + j]; if (!p) return '–';
+        if (share) { const v = measure(i, j); return v ? `<i class="dot" style="background:${colorOf(v)}"></i>${pct0(v)}` : '<i class="dot none"></i>–'; }
+        return p.lead ? `<i class="dot" style="background:${airColor(p.lead.k)}"></i>${CODES[p.lead.k]} ${pct0(p.lead.share)}` : '–'; };
+      const fareCell = j => { const p = PF[i * N + j]; return !p ? '–' : p.fare == null ? `<span class="muted" title="Under ${MIN_REC} fare records">–</span>` : usd(p.fare); };
+      $('info').innerHTML = `${head}
+        <div class="meta">#${m.rank} of 100 · ${fmt(m.total)} journeys with all markets<br>
+          With the other 99: average fare ${usd(F.markets[i][0])} · top airline ${ML[i] >= 0 ? `${shortName(ML[i])} ${pct0(MC[i][ML[i]] / MT[i])}` : '–'}<br>
+          Airports: ${m.airports.join(', ')}</div>
+        <div id="list" class="${S.all ? 'all' : ''}"><table><thead><tr><th>#</th><th>Destination</th><th>Journeys</th><th title="One-way, excl. tax">Avg fare</th><th>${lastHead}</th></tr></thead><tbody>
+        ${ps.map((j, r) => { const t = J[i * N + j]; return `<tr class="row${r === S.n ? ' cut' : ''}${r >= MOBILE_ROWS ? ' extra' : ''}" data-j="${j}"><td>${r + 1}</td><td>${M[j].name}</td><td>${t ? fmt(t) : '–'}</td>
+          <td>${fareCell(j)}</td><td>${last(j)}</td></tr>`; }).join('')}
+        </tbody></table></div>
+        <div class="lg-note" style="margin-top:6px">${phone() ? 'Tap' : 'Click'} a destination to see every airline on the pair.</div>
+        <button class="btn" id="more" aria-expanded="${S.all}">${S.all ? 'Show top 10 only' : 'Show all 99 destinations'}</button>`;
+      $('list').querySelectorAll('tr.row').forEach(tr => {
+        const j = +tr.dataset.j;
+        tr.addEventListener('click', () => { if (J[i * N + j] > 0) openPair(j); });
+        tr.addEventListener('mouseenter', () => setPartner(j));
+        tr.addEventListener('mouseleave', () => setPartner(null));
+      });
+      $('more').addEventListener('click', () => { S.all = !S.all; renderInfo(); });
+    }
+    const c = $('clear'); if (c) c.addEventListener('click', () => select(null, { pin:false }));
+  }
+  // every airline on one pair: used in the sidebar and under the heatmap
+  function pairDetail(a, b) {
+    const t = J[a * N + b], p = PF[a * N + b];
+    if (!t || !p) return `<div class="pd"><h3>${M[a].name} ↔ ${M[b].name}</h3><div class="muted">No sampled journeys</div></div>`;
+    const big = p.rows.filter(r => r.share >= 0.01), small = p.rows.filter(r => r.share < 0.01);
+    const fare = p.fare == null ? `<span class="muted">Average fare not shown (${fmt(p.recs)} fare records, under ${MIN_REC})</span>`
+      : `Average fare <b>${usd(p.fare)}</b> one-way, plus ${usd(p.tax)} tax`;
+    const seg = (r, n) => `<span style="flex:${r.share};background:${AIR[CODES[r.k]] || (n % 2 ? '#b9c0c7' : AIR_OTHER)}" title="${shortName(r.k)} ${pct0(r.share)}"></span>`;
+    const row = r => `<tr><td><i class="dot" style="background:${AIR[CODES[r.k]] || AIR_OTHER}"></i>${CNAME[r.k]}</td>
+      <td>${pct0(r.share)}</td><td>${fmt(r.pax)}</td><td>${pct(r.conn)}</td>
+      <td>${r.fare == null ? `<span class="na" title="Under ${MIN_REC} fare records">–</span>` : usd(r.fare)}</td><td>${r.tax == null ? '<span class="na">–</span>' : usd(r.tax)}</td></tr>`;
+    const rest = small.length ? (() => { const pax = small.reduce((s, r) => s + r.pax, 0), conn = small.reduce((s, r) => s + r.pax * r.conn, 0) / pax;
+      return `<tr><td><i class="dot" style="background:#b9c0c7"></i>${small.length} more under 1%</td><td>${pct0(pax / t)}</td><td>${fmt(pax)}</td><td>${pct(conn)}</td><td><span class="na">–</span></td><td><span class="na">–</span></td></tr>`; })() : '';
+    return `<div class="pd"><h3>${M[a].name} ↔ ${M[b].name}</h3>
+      <div class="meta">${fmt(t)} journeys · ${pct(C[a * N + b])} with stops · #${rankIn[a][b]} of ${M[a].name}'s 99 connections</div>
+      <div class="big">${fare}</div>
+      <div class="stack" aria-hidden="true">${p.rows.map(seg).join('')}</div>
+      <table class="air"><thead><tr><th>Airline</th><th>Share</th><th>Journeys</th><th>With stops</th><th>Avg fare</th><th>Tax</th></tr></thead>
+      <tbody>${big.map(row).join('')}${rest}</tbody></table>
+      <div class="note">Fares one-way, excl. tax. – means under ${MIN_REC} fare records.</div></div>`;
+  }
+  function openPair(j) {
+    S.pair = j; S.all = S.all && j === null;
+    if (j !== null) S.hp = null;
+    drawArcs(false); renderInfo();
+    const sb = $('side-body'); if (sb && j !== null) sb.scrollTop = 0;
+    if (j !== null && phone()) openSheet(true);
+    syncURL();
+  }
+
+  // ---------- selection
+  function select(i, { pin = S.pinned, fly = false } = {}) {
+    const changed = i !== S.sel;
+    S.pinned = i === null ? false : pin;
+    if (changed) { S.sel = i; S.hp = null; S.pair = null; S.all = false; drawPoints(); drawAreas(); drawArcs(true); legend(); }
+    else if (i === null) S.pair = null;
+    renderInfo();
+    if (S.pinned && phone() && changed) openSheet(true);
+    else openSheet($('side').classList.contains('open'));   // refresh the sheet's arrow and label
+    if (changed && hovered !== null && lastEvt && tip.style.display === 'block') refreshTip();
+    if (fly && i !== null) requestAnimationFrame(fitSelection);
+    syncURL(); heatOverlay();
+  }
+  function setPartner(j) {
+    if (j === S.hp) return;
+    S.hp = j;
+    drawArcs(false);
+    document.querySelectorAll('#list tr.hl').forEach(tr => tr.classList.remove('hl'));
+    if (j !== null) { const tr = document.querySelector(`#list tr[data-j="${j}"]`); if (tr) tr.classList.add('hl'); }
+  }
+  // move the camera only when some of the drawn lines are off screen
+  function fitIds(ids, force, maxZoom = 6) {
+    const b = new maplibregl.LngLatBounds();
+    ids.forEach(j => b.extend([M[j].lng, M[j].lat]));
+    const pad = mapPadding(), w = map.getCanvas().clientWidth, h = map.getCanvas().clientHeight;
+    const off = force || ids.some(j => { const p = map.project([M[j].lng, M[j].lat]);
+      return p.x < pad.left || p.x > w - pad.right || p.y < pad.top || p.y > h - pad.bottom; });
+    if (off) map.fitBounds(b, { padding:pad, maxZoom, duration:900 });
+  }
+  const fitSelection = () => S.sel !== null && fitIds([S.sel, ...drawn()]);
+
+  // ---------- pointer: hover intent and tooltip
+  const tip = $('tip');
+  function showTip(x, y, html) {
+    tip.innerHTML = html; tip.style.display = 'block';
+    const r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(x + 14, window.innerWidth - r.width - 8)) + 'px';
+    tip.style.top = (y + 14 + r.height > window.innerHeight ? y - r.height - 10 : y + 14) + 'px';
+  }
+  const hideTip = () => tip.style.display = 'none';
+  // top three airlines on a pair, e.g. "AA 45% · DL 30% · UA 12%"
+  const top3 = p => p.rows.filter(r => !NO_LEAD.has(CODES[r.k])).slice(0, 3).map(r => `${CODES[r.k]} ${pct0(r.share)}`).join(' · ');
+  const pairLines = (i, j) => { const t = J[i * N + j], p = PF[i * N + j];
+    if (!t || !p) return 'No sampled journeys';
+    return `${fmt(t)} journeys · ${p.fare == null ? 'fare not shown' : `avg fare ${usd(p.fare)}`}<br>${top3(p)}${S.mode === 'share' ? `<br>${measureText(i, j)}` : ''}`; };
+  const pairHtml = (i, j) => `<b>${M[i].name} ↔ ${M[j].name}</b><br>${pairLines(i, j)}<br>
+      <span class="muted">${S.pinned ? 'Click for every airline' : 'Click to keep ' + M[i].name + ' selected'}</span>`;
+  const marketHtml = j => `<b>${M[j].name}</b><br>${fmt(M[j].total)} journeys · #${M[j].rank} of 100<br>
+      With the other 99: ${measureText(j, null)}<br>
+      <span class="muted">${S.pinned && S.sel === j ? 'Click to clear' : 'Click to keep selected'}</span>`;
+  let timer = null, hovered = null, raf = null, lastEvt = null;
+  const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
+  function marketAt(point) {
+    const f = map.queryRenderedFeatures(point, { layers:['bubble', 'area'] });
+    if (!f.length) return null;
+    const b = f.find(x => x.layer.id === 'bubble');
+    return b ? b.properties.i : f[0].properties.i;
+  }
+  function onMove() {
+    raf = null;
+    const j = marketAt(lastEvt.point);
+    if (j !== hovered) {
+      if (hovered !== null) map.setFeatureState({ source:'mkts', id:hovered }, { hover:false });
+      if (j !== null) map.setFeatureState({ source:'mkts', id:j }, { hover:true });
+      hovered = j;
+      map.getCanvas().style.cursor = j === null ? '' : HAND;
+      if (!S.pinned) {
+        if (j === null) { if (S.sel !== null) later(() => select(null), LEAVE_DELAY); else clearTimeout(timer); }
+        else if (j !== S.sel) later(() => select(j), S.sel === null ? 60 : HOVER_DELAY);
+        else clearTimeout(timer);
+      }
+    }
+    if (j === null) { hideTip(); if (S.pinned) setPartner(null); return; }
+    refreshTip();
+  }
+  function refreshTip() {
+    const j = hovered, x = lastEvt.originalEvent.clientX, y = lastEvt.originalEvent.clientY;
+    if (S.sel !== null && j !== S.sel) { setPartner(j); showTip(x, y, pairHtml(S.sel, j)); }
+    else { setPartner(null); showTip(x, y, marketHtml(j)); }
+  }
+  map.on('mousemove', e => { if (phone()) return; lastEvt = e; if (!raf) raf = requestAnimationFrame(onMove); });
+  map.getCanvas().addEventListener('mouseleave', () => {
+    hideTip();
+    if (hovered !== null) map.setFeatureState({ source:'mkts', id:hovered }, { hover:false });
+    hovered = null;
+    if (!S.pinned) later(() => select(null), LEAVE_DELAY); else setPartner(null);
+  });
+  map.on('click', e => {
+    clearTimeout(timer);
+    const j = marketAt(e.point);
+    if (j === null) { if (!phone()) select(null, { pin:false }); hideTip(); return; }
+    if (S.pinned && j === S.sel) { if (!phone()) select(null, { pin:false }); else openSheet(true); return; }
+    if (S.pinned && S.sel !== null && J[S.sel * N + j] > 0) { openPair(j); hideTip(); return; }   // partner: its airline table
+    select(j, { pin:true, fly:true });   // phones: a tap selects the city and opens its results
+    hideTip();
+  });
+  map.on('movestart', () => { if (phone()) hideTip(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('about').open) S.pair !== null ? openPair(null) : select(null, { pin:false }); });
+
+  // ---------- color by
+  const cb = $('colorby');
+  const named = CODES.map((c, k) => k).filter(k => !NO_LEAD.has(CODES[k]));
+  cb.innerHTML = `<option value="fare">Average fare</option><option value="top">Top airline</option><option value="topshare">Top airline's share</option>
+    <optgroup label="One airline's share">${named.map(k => `<option value="share:${CODES[k]}">${CNAME[k]} share</option>`).join('')}</optgroup>`;
+  function setMode(v) {
+    const [md, code] = v.split(':');
+    if (!(md in MODES) || (md === 'share' && !named.includes(CODES.indexOf(code)))) return false;
+    S.mode = md; if (code) S.air = CODES.indexOf(code);
+    cb.value = v;
+    return true;
+  }
+  const modeValue = () => S.mode === 'share' ? 'share:' + CODES[S.air] : S.mode;
+  cb.addEventListener('change', () => {
+    setMode(cb.value);
+    drawPoints(); drawArcs(false); legend(); renderInfo(); drawHeat(); syncURL();
+  });
+
+  // ---------- controls
+  document.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => {
+    S.n = +b.dataset.n;
+    document.querySelectorAll('[data-n]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    if (S.sel !== null) { drawPoints(); drawAreas(); drawArcs(true); legend(); renderInfo(); if (S.pinned) fitSelection(); }
+  }));
+  $('reset').addEventListener('click', () => { select(null, { pin:false }); showTab('map'); map.fitBounds(HOME, { padding:homePadding(), duration:900 }); });
+  const byName = Object.fromEntries(M.map((m, i) => [m.name.toLowerCase(), i]));
+  const q = $('q');
+  function findMarket(s) {
+    const v = s.trim().toLowerCase();
+    if (!v) return -1;
+    if (v in byName) return byName[v];
+    const ap = M.findIndex(m => m.airports.some(a => a.toLowerCase() === v));
+    if (ap >= 0) return ap;
+    return M.findIndex(m => m.name.toLowerCase().includes(v));
+  }
+  function pick(i) {
+    q.value = M[i].name; q.style.borderColor = ''; closeSugg();
+    showTab('map'); select(i, { pin:true, fly:true }); q.blur();
+  }
+  const go = () => {
+    const i = findMarket(q.value);
+    if (i < 0) { q.style.borderColor = '#b42318'; return; }
+    pick(i);
+  };
+
+  // search suggestions: all 100 markets by rank, filtered by name or airport code as you type
+  const sugg = $('sugg');
+  let opts = [], active = -1;
+  function matches(s) {
+    const v = s.trim().toLowerCase();
+    if (!v) return M.map((_, i) => i);
+    const code = M.map((m, i) => i).filter(i => M[i].airports.some(a => a.toLowerCase().startsWith(v)));
+    const name = M.map((m, i) => i).filter(i => M[i].name.toLowerCase().includes(v) && !code.includes(i));
+    return [...code, ...name];
+  }
+  function openSugg(list) {
+    opts = list; active = -1;
+    sugg.innerHTML = list.length ? list.map((i, k) => `<li role="option" id="opt${k}" data-i="${i}" aria-selected="false"><span>${M[i].name}</span><span class="ap">${M[i].airports.join(', ')}</span></li>`).join('')
+      : '<li class="none" role="option" aria-disabled="true">No matching city or airport</li>';
+    sugg.hidden = false; q.setAttribute('aria-expanded', 'true'); $('qbtn').setAttribute('aria-expanded', 'true');
+    sugg.scrollTop = 0;
+  }
+  function closeSugg() {
+    sugg.hidden = true; active = -1; q.setAttribute('aria-expanded', 'false'); $('qbtn').setAttribute('aria-expanded', 'false');
+    q.removeAttribute('aria-activedescendant');
+  }
+  function setActive(k) {
+    if (!opts.length) return;
+    active = (k + opts.length) % opts.length;
+    sugg.querySelectorAll('li').forEach((li, n) => li.setAttribute('aria-selected', String(n === active)));
+    const li = $('opt' + active); li.scrollIntoView({ block:'nearest' }); q.setAttribute('aria-activedescendant', li.id);
+  }
+  sugg.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the box
+  sugg.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pick(+li.dataset.i); });
+  $('qbtn').addEventListener('mousedown', e => e.preventDefault());
+  $('qbtn').addEventListener('click', () => {
+    if (!sugg.hidden) return closeSugg();
+    openSugg(findMarket(q.value) === S.sel ? matches('') : matches(q.value));   // the full list unless a search is half-typed
+  });
+  q.addEventListener('input', () => { q.style.borderColor = ''; openSugg(matches(q.value)); });
+  q.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (sugg.hidden) openSugg(matches(q.value)); setActive(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); active >= 0 ? pick(opts[active]) : go(); }
+    else if (e.key === 'Escape') { closeSugg(); e.stopPropagation(); }
+  });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.combo')) closeSugg(); });
+
+  // ---------- phone sheet
+  function openSheet(open) {
+    $('side').classList.toggle('open', open);
+    $('side').classList.toggle('has-sel', S.sel !== null && S.pinned);
+    $('explore').textContent = open ? 'Close' : 'Explore';
+    $('explore').setAttribute('aria-expanded', String(open));
+    $('handle').setAttribute('aria-expanded', String(open));
+    $('handle').setAttribute('aria-label', open ? 'Slide results down to see the map' : 'Show results');
+    $('handle-text').textContent = open || S.sel === null ? '' : `Show ${M[S.sel].name}`;
+  }
+  $('explore').addEventListener('click', () => openSheet(!$('side').classList.contains('open')));
+  $('handle').addEventListener('click', () => {
+    const open = !$('side').classList.contains('open');
+    openSheet(open);
+    // re-center on the selection: use the freed-up space when sliding down; refit only if needed when sliding up
+    if (S.sel !== null) requestAnimationFrame(() => fitIds([S.sel, ...drawn()], !open));
+  });
+
+  // ---------- tabs
+  function showTab(t) {
+    const heat = t === 'heat';
+    $('map').hidden = heat; $('heat').hidden = !heat;
+    $('tab-map').setAttribute('aria-selected', String(!heat)); $('tab-heat').setAttribute('aria-selected', String(heat));
+    $('controls').style.display = heat ? 'none' : '';
+    hideTip();
+    if (heat) drawHeat(); else map.resize();
+    syncURL();
+  }
+  $('tab-map').addEventListener('click', () => showTab('map'));
+  $('tab-heat').addEventListener('click', () => showTab('heat'));
+  function syncURL() {
+    const u = new URL(location.href);
+    S.sel !== null && S.pinned ? u.searchParams.set('m', M[S.sel].name) : u.searchParams.delete('m');
+    S.sel !== null && S.pinned && S.pair !== null ? u.searchParams.set('to', M[S.pair].name) : u.searchParams.delete('to');
+    modeValue() === 'fare' ? u.searchParams.delete('color') : u.searchParams.set('color', modeValue());
+    $('heat').hidden ? u.searchParams.delete('view') : u.searchParams.set('view', 'matrix');
+    history.replaceState(null, '', u);
+  }
+
+  // ---------- heatmap
+  const mxc = $('mxc'), mxo = $('mxo');
+  let order = [], cell = 6, groups = [], cur = null, hov = null;
+  const pos = new Int16Array(N);
+  function layoutOrder(mode) {
+    order = []; groups = [];
+    if (mode === 'rank') order = [...Array(N).keys()];
+    else D.regions.forEach(r => {
+      const ids = M.map((m, i) => i).filter(i => M[i].region === r);
+      if (ids.length) { groups.push({ name:r, start:order.length, n:ids.length }); order.push(...ids); }
+    });
+    order.forEach((m, k) => pos[m] = k);
+  }
+  const cellColor = (a, b) => a === b ? MX_DIAG : J[a * N + b] > 0 ? (colorOf(measure(a, b)) || MX_ZERO) : MX_ZERO;
+  function drawHeat() {
+    if ($('heat').hidden) return;
+    const box = $('heat').getBoundingClientRect();
+    const avail = Math.min(box.width - (phone() ? 16 : 36) - (phone() ? 62 : 106), box.height - (phone() ? 230 : 190));
+    cell = Math.max(2.4, Math.min(8, Math.floor(Math.max(avail, 240) / N * 10) / 10));
+    const px = Math.round(cell * N), dpr = window.devicePixelRatio || 1;
+    for (const c of [mxc, mxo]) { c.width = Math.round(px * dpr); c.height = Math.round(px * dpr); c.style.width = c.style.height = px + 'px'; }
+    const g = mxc.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const edge = k => Math.round(k * cell);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      g.fillStyle = cellColor(order[r], order[c]);
+      g.fillRect(edge(c), edge(r), edge(c + 1) - edge(c), edge(r + 1) - edge(r));
+    }
+    g.fillStyle = '#ffffff';
+    groups.slice(1).forEach(gr => { g.fillRect(0, edge(gr.start) - 1, px, 2); g.fillRect(edge(gr.start) - 1, 0, 2, px); });
+    const SHORT = { 'Alaska & Hawaii':'AK, HI', 'Puerto Rico & USVI':'PR, VI' };
+    const labels = groups.length ? groups.map(gr => [gr.n * cell < 30 && SHORT[gr.name] ? SHORT[gr.name] : gr.name, (gr.start + gr.n / 2) * cell])
+      : [1, 10, 25, 50, 75, 100].map(k => ['#' + k, (k - 0.5) * cell]);
+    $('mx-labels').style.height = px + 'px';
+    $('mx-labels').innerHTML = labels.map(([t, y]) => `<span style="top:${y}px">${t}</span>`).join('');
+    $('heat-title').textContent = `${modeName()} between every pair of the 100 markets`;
+    $('mx-key').innerHTML = colorScale();
+    heatOverlay(); pairCard();
+  }
+  function heatOverlay() {
+    if ($('heat').hidden) return;
+    const g = mxo.getContext('2d'), dpr = window.devicePixelRatio || 1, px = Math.round(cell * N);
+    const edge = k => Math.round(k * cell);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, px, px);
+    if (S.sel !== null) {
+      const k = pos[S.sel];
+      g.strokeStyle = ARC; g.lineWidth = 1.5;
+      g.strokeRect(0.75, edge(k) + 0.75, px - 1.5, edge(k + 1) - edge(k) - 1.5);
+      g.strokeRect(edge(k) + 0.75, 0.75, edge(k + 1) - edge(k) - 1.5, px - 1.5);
+    }
+    const box = ([r, c], w, col) => { g.strokeStyle = col; g.lineWidth = w;
+      g.strokeRect(edge(c) - w / 2 - 0.5, edge(r) - w / 2 - 0.5, edge(c + 1) - edge(c) + w + 1, edge(r + 1) - edge(r) + w + 1); };
+    const cross = ([r, c], a) => { g.fillStyle = `rgba(31,41,51,${a})`; g.fillRect(0, edge(r), px, edge(r + 1) - edge(r)); g.fillRect(edge(c), 0, edge(c + 1) - edge(c), px); };
+    if (cur) cross(cur, hov ? 0.05 : 0.09);
+    if (hov && !(cur && hov[0] === cur[0] && hov[1] === cur[1])) { cross(hov, 0.06); box(hov, 1.5, '#52606d'); }
+    if (cur) { box(cur, 3, '#ffffff'); box(cur, 2, SEL); }
+  }
+  function pairCard() {
+    if (!cur) { $('pair').innerHTML = `<span class="muted">${phone() ? 'Tap a cell' : 'Click a cell (or use the arrow keys)'} to pin a pair and show it on the map.</span>`; return; }
+    const [a, b] = [order[cur[0]], order[cur[1]]];
+    const unpin = phone() ? 'Tap another cell to switch' : 'Click another cell to switch · click again or Esc to clear';
+    if (a === b) { $('pair').innerHTML = `<b>${M[a].name}</b> · same market<br><span class="muted">${fmt(M[a].total)} journeys with all markets · #${M[a].rank} of 100<br>${unpin}</span>`; return; }
+    $('pair').innerHTML = `${pairDetail(a, b)}<div class="pd"><div class="acts"><button class="btn primary" id="show-pair">Show on map</button>
+      <span class="muted" style="align-self:center;font-size:12px">${unpin}</span></div></div>`;
+    $('show-pair').addEventListener('click', () => showPair(a, b));
+  }
+  function showPair(a, b) {
+    showTab('map');
+    select(a, { pin:true });
+    if (J[a * N + b] > 0) openPair(b);
+    requestAnimationFrame(() => fitIds([a, b], true, 4.5));
+  }
+  const cellAt = e => { const bx = mxo.getBoundingClientRect(); const r = Math.floor((e.clientY - bx.top) / cell), c = Math.floor((e.clientX - bx.left) / cell);
+    return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null; };
+  const cellTip = ([r, c]) => { const a = order[r], b = order[c], t = J[a * N + b];
+    return a === b ? `<b>${M[a].name}</b> · same market` : `<b>${M[a].name} ↔ ${M[b].name}</b><br>${pairLines(a, b)}<br><span class="muted">Click for every airline</span>`; };
+  const same = (x, y) => x && y && x[0] === y[0] && x[1] === y[1];
+  mxo.addEventListener('mousemove', e => {
+    if (phone()) return;
+    const rc = cellAt(e);
+    if (!same(rc, hov)) { hov = rc; heatOverlay(); }
+    rc && !same(rc, cur) ? showTip(e.clientX, e.clientY, cellTip(rc)) : hideTip();
+  });
+  mxo.addEventListener('mouseleave', () => { hov = null; heatOverlay(); hideTip(); });
+  mxo.addEventListener('click', e => {
+    const rc = cellAt(e); if (!rc) return;
+    cur = same(rc, cur) ? null : rc;
+    hideTip(); heatOverlay(); pairCard();
+  });
+  mxo.addEventListener('focus', () => { if (!cur) cur = S.sel !== null ? [pos[S.sel], pos[P[S.sel][0]]] : [0, 1]; heatOverlay(); pairCard(); });
+  mxo.addEventListener('keydown', e => {
+    const d = { ArrowUp:[-1, 0], ArrowDown:[1, 0], ArrowLeft:[0, -1], ArrowRight:[0, 1] }[e.key];
+    if (d) {
+      e.preventDefault(); hov = null;
+      cur = cur || [0, 1];
+      cur = [Math.min(N - 1, Math.max(0, cur[0] + d[0])), Math.min(N - 1, Math.max(0, cur[1] + d[1]))];
+      heatOverlay(); pairCard();
+    } else if ((e.key === 'Enter' || e.key === ' ') && cur && cur[0] !== cur[1]) { e.preventDefault(); showPair(order[cur[0]], order[cur[1]]); }
+    else if (e.key === 'Escape' && cur) { e.stopPropagation(); cur = null; heatOverlay(); pairCard(); }
+  });
+  document.querySelectorAll('[data-order]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-order]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const keep = cur && [order[cur[0]], order[cur[1]]];
+    layoutOrder(b.dataset.order);
+    if (keep) cur = [pos[keep[0]], pos[keep[1]]];
+    drawHeat();
+  }));
+  $('sw-zero').style.background = MX_ZERO; $('sw-diag').style.background = MX_DIAG;
+  layoutOrder('region');
+  window.addEventListener('resize', () => drawHeat());
+
+  // ---------- start
+  $('status').remove();
+  const start = new URLSearchParams(location.search);
+  const view = start.get('view');
+  if (start.get('color')) setMode(start.get('color'));
+  cb.value = modeValue();
+  drawPoints(); drawArcs(true); legend(); renderInfo();
+  if (start.get('m')) { const i = findMarket(start.get('m')); if (i >= 0) { q.value = M[i].name; select(i, { pin:true, fly:true });
+    const j = start.get('to') ? findMarket(start.get('to')) : -1; if (j >= 0 && j !== i && J[i * N + j] > 0) openPair(j); } }
+  if (view === 'matrix' || view === 'heatmap') showTab('heat');
+  if (phone() && !start.get('m')) openSheet(false);
+});
+
+// ---------- dialog
+const about = $('about');
+$('about-open').addEventListener('click', e => { e.preventDefault(); about.showModal(); });
+$('about-close').addEventListener('click', () => about.close());
+about.addEventListener('click', e => { if (e.target === about) about.close(); });
+// header height follows the title, which wraps on narrow screens
+const fitHead = () => { document.documentElement.style.setProperty('--head', document.querySelector('.top').offsetHeight + 'px'); if (map) map.resize(); };
+new ResizeObserver(fitHead).observe(document.querySelector('.top'));
+</script>
+</body>
+</html>
